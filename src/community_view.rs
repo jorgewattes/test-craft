@@ -4,13 +4,72 @@ use std::sync::{
     mpsc, Arc,
 };
 
+fn select_group(
+    entries: &[&community::Entry],
+    checked: &mut BTreeSet<u64>,
+    present: &BTreeSet<u64>,
+    selected: bool,
+) {
+    for entry in entries {
+        let id = entry.question.id;
+        if selected && !present.contains(&id) {
+            checked.insert(id);
+        } else {
+            checked.remove(&id);
+        }
+    }
+}
+
+fn group_checkbox(
+    ui: &mut egui::Ui,
+    label: &str,
+    entries: &[&community::Entry],
+    checked: &mut BTreeSet<u64>,
+    present: &BTreeSet<u64>,
+) {
+    let available = entries
+        .iter()
+        .filter(|e| !present.contains(&e.question.id))
+        .count();
+    let selected = entries
+        .iter()
+        .filter(|e| !present.contains(&e.question.id) && checked.contains(&e.question.id))
+        .count();
+    let mut all = available > 0 && selected == available;
+    ui.horizontal_wrapped(|ui| {
+        let response = ui.add_enabled(
+            available > 0,
+            egui::Checkbox::new(&mut all, format!("{label} ({})", entries.len()))
+                .indeterminate(selected > 0 && selected < available),
+        );
+        if response.changed() {
+            select_group(entries, checked, present, all);
+        }
+        let files: BTreeSet<_> = entries.iter().map(|e| e.file.as_str()).collect();
+        response.on_hover_text(format!(
+            "Arquivos: {}",
+            files.into_iter().collect::<Vec<_>>().join(", ")
+        ));
+        if available == 0 {
+            small(ui, "Todas já no banco");
+        } else {
+            small(ui, format!("{available} novas · {selected} selecionadas"));
+        }
+        let errors = entries
+            .iter()
+            .filter(|e| !present.contains(&e.question.id) && e.validation_error.is_some())
+            .count();
+        if errors > 0 {
+            ui.colored_label(ERROR, format!("{errors} para revisar"));
+        }
+    });
+}
+
 pub struct Browser {
     pub open: bool,
     catalog: Option<community::Catalog>,
     checked: BTreeSet<u64>,
     present: BTreeSet<u64>,
-    subject: String,
-    subtopic: String,
     search: String,
     repository: String,
     note: String,
@@ -25,8 +84,6 @@ impl Default for Browser {
             catalog: None,
             checked: BTreeSet::new(),
             present: BTreeSet::new(),
-            subject: String::new(),
-            subtopic: String::new(),
             search: String::new(),
             repository: updater::Settings::default().repository,
             note: String::new(),
@@ -52,8 +109,6 @@ impl Browser {
             .collect();
         self.catalog = Some(catalog);
         self.checked.clear();
-        self.subject.clear();
-        self.subtopic.clear();
         self.error = false;
     }
     pub fn open(&mut self, ctx: &egui::Context, bank: &Bank) {
@@ -116,7 +171,7 @@ impl Browser {
                         Ok(c) => {
                             self.set_catalog(c, bank);
                             self.note =
-                                "Catálogo carregado. Selecione as questões desejadas.".into();
+                                "Catálogo carregado. Selecione os assuntos ou subtópicos desejados.".into();
                         }
                         Err(e) => {
                             self.note = format!("{e} O catálogo anterior continua disponível.");
@@ -141,7 +196,7 @@ impl Browser {
             ui.set_width((screen.width() - 48.).clamp(280., 960.));
             ui.set_height((screen.height() - 64.).clamp(320., 780.));
             ui.heading("Banco comunitário de questões");
-            small(ui, "Escolha as questões para adicionar ao seu banco. Confira os detalhes antes de importar.");
+            small(ui, "Marque assuntos ou subtópicos para importar todas as suas questões. A quantidade aparece entre parênteses.");
             ui.add_space(6.);
             ui.horizontal_wrapped(|ui| {
                 if let Some(catalog) = &self.catalog { small(ui, &catalog.source); }
@@ -183,72 +238,40 @@ impl Browser {
             } else if !self.note.is_empty() && self.loading.is_some() { small(ui, &self.note); }
             rule(ui);
             if let Some(catalog) = &self.catalog {
-                    let subjects: BTreeSet<_> = catalog.entries.iter().map(|e| e.question.category.split('/').next().unwrap().to_owned()).collect();
+                    let mut groups: BTreeMap<String, Vec<&community::Entry>> = BTreeMap::new();
+                    for entry in &catalog.entries {
+                        groups.entry(entry.question.category.clone()).or_default().push(entry);
+                    }
+                    let subjects: BTreeSet<_> = groups.keys().map(|path| path.split('/').next().unwrap().to_owned()).collect();
+                    ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Buscar assunto ou subtópico…").desired_width(f32::INFINITY));
+                    let visible: Vec<_> = groups.iter().filter(|(path, _)| bank_view::category_search_matches(path, &self.search)).collect();
                     ui.horizontal_wrapped(|ui| {
-                        ui.label("Assunto");
-                        egui::ComboBox::from_id_salt("community_subject").selected_text(if self.subject.is_empty() { "Todos os assuntos" } else { &self.subject })
-                            .show_ui(ui, |ui| {
-                                let old = self.subject.clone();
-                                ui.selectable_value(&mut self.subject, String::new(), "Todos os assuntos");
-                                for subject in subjects { ui.selectable_value(&mut self.subject, subject.clone(), &subject); }
-                                if old != self.subject { self.subtopic.clear(); }
-                            });
-                        ui.label("Subtópico");
-                        let paths: BTreeSet<_> = catalog.entries.iter().filter(|e| self.subject.is_empty() || e.question.category.split('/').next() == Some(self.subject.as_str()))
-                            .map(|e| e.question.category.clone()).collect();
-                        egui::ComboBox::from_id_salt("community_subtopic").selected_text(if self.subtopic.is_empty() { "Todos os subtópicos" } else { self.subtopic.split_once('/').map_or(self.subtopic.as_str(), |(_, sub)| sub) })
-                            .show_ui(ui, |ui| {
-                                ui.selectable_value(&mut self.subtopic, String::new(), "Todos os subtópicos");
-                                for path in paths { ui.selectable_value(&mut self.subtopic, path.clone(), path.replace('/', " / ")); }
-                            });
-                    });
-                    ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Buscar título, assunto ou enunciado…").desired_width(f32::INFINITY));
-                    let visible: Vec<_> = catalog.entries.iter().filter(|e| {
-                        (self.subject.is_empty() || e.question.category.split('/').next() == Some(self.subject.as_str()))
-                        && (self.subtopic.is_empty() || e.question.category == self.subtopic)
-                        && bank_view::category_search_matches(&format!("{} {} {}", e.question.title, e.question.category, e.question.text), &self.search)
-                    }).collect();
-                    ui.horizontal_wrapped(|ui| {
-                        small(ui, format!("{} encontradas · {} selecionadas · {} já no banco", visible.len(), self.checked.len(), self.present.len()));
-                        if ui.button("Selecionar resultados").clicked() {
-                            self.checked.extend(visible.iter().filter(|e| !self.present.contains(&e.question.id)).map(|e| e.question.id));
+                        small(ui, format!("{} subtópicos encontrados · {} questões selecionadas · {} já no banco", visible.len(), self.checked.len(), self.present.len()));
+                        if ui.button("Selecionar tópicos encontrados").clicked() {
+                            for (_, entries) in &visible {
+                                select_group(entries, &mut self.checked, &self.present, true);
+                            }
                         }
                         if ui.button("Limpar seleção").clicked() { self.checked.clear(); }
                     });
+                    small(ui, "Marcar um assunto inclui todos os seus subtópicos. Questões já no banco não serão importadas novamente.");
                     ui.add_space(6.);
-                    egui::ScrollArea::vertical().id_salt("community_questions").max_height((ui.available_height() - 100.).max(60.)).auto_shrink([false, false]).show(ui, |ui| {
-                        if visible.is_empty() { ui.label("Nenhuma questão encontrada. Tente outro assunto ou termo de busca."); }
-                        for entry in visible {
-                            let q = &entry.question;
-                            let present = self.present.contains(&q.id);
-                            ui.push_id(q.id, |ui| {
+                    egui::ScrollArea::vertical().id_salt("community_topics").max_height((ui.available_height() - 100.).max(60.)).auto_shrink([false, false]).show(ui, |ui| {
+                        if visible.is_empty() { ui.label("Nenhum assunto ou subtópico encontrado. Tente outro termo de busca."); }
+                        for subject in subjects {
+                            let topics: Vec<_> = visible.iter().filter(|(path, _)| path.split('/').next() == Some(subject.as_str())).collect();
+                            if topics.is_empty() { continue; }
+                            let entries: Vec<_> = catalog.entries.iter().filter(|e| e.question.category.split('/').next() == Some(subject.as_str())).collect();
+                            ui.push_id(&subject, |ui| {
                                 card().show(ui, |ui| {
-                                    ui.horizontal_wrapped(|ui| {
-                                        let mut checked = self.checked.contains(&q.id);
-                                        if ui.add_enabled(!present, egui::Checkbox::new(&mut checked, R::new(&q.title).strong())).changed() {
-                                            if checked { self.checked.insert(q.id); } else { self.checked.remove(&q.id); }
+                                    group_checkbox(ui, &subject, &entries, &mut self.checked, &self.present);
+                                    ui.indent("subtopics", |ui| {
+                                        for (path, entries) in topics {
+                                            let label = path.split_once('/').map_or(path.as_str(), |(_, topic)| topic).replace('/', " / ");
+                                            ui.push_id(path, |ui| {
+                                                group_checkbox(ui, &label, entries, &mut self.checked, &self.present);
+                                            });
                                         }
-                                        if present { ui.colored_label(TEAL, "Já no banco"); }
-                                        if let Some(error) = &entry.validation_error {
-                                            ui.colored_label(ERROR, "Revisar alternativas / valores").on_hover_text(error);
-                                        }
-                                        if let Some(level) = q.difficulty { small(ui, level.label()); }
-                                    });
-                                    small(ui, q.category.replace('/', " / "));
-                                    egui::CollapsingHeader::new("Ver questão").show(ui, |ui| {
-                                        match display_preview(q, 1) {
-                                            Ok(instance) => {
-                                                ui.label(&instance.text);
-                                                show_pictures(ui, &instance.pictures);
-                                                for (i, a) in instance.answers.iter().enumerate() {
-                                                    ui.label(format!("{}) {}{}", answer_label(i), a.text, if a.correct { " ✓" } else { "" }));
-                                                    show_pictures(ui, &a.pictures);
-                                                }
-                                                if !instance.values.is_empty() { small(ui, "Exemplo calculado; novas versões sorteiam outros valores."); }
-                                            }
-                                            Err(e) => { ui.colored_label(ERROR, e); }
-                                        }
-                                        small(ui, format!("Arquivo: {}", entry.file));
                                     });
                                 });
                                 ui.add_space(5.);
@@ -259,7 +282,7 @@ impl Browser {
                 ui.allocate_space(egui::vec2(ui.available_width(), (ui.available_height() - 100.).max(60.)));
             }
                 rule(ui);
-                small(ui, "A seleção é mantida entre filtros. Confira as categorias na próxima etapa para salvar.");
+                small(ui, "Os grupos selecionados são mantidos durante a busca. Confira as categorias na próxima etapa para salvar.");
                 ui.horizontal_wrapped(|ui| {
                     import = ui.add_enabled(!self.checked.is_empty() && self.loading.is_none(), egui::Button::new(R::new(format!("Conferir {} questões selecionadas", self.checked.len())).color(C::WHITE)).fill(TEAL)).clicked();
                     close = secondary(ui, "Fechar").clicked();
@@ -322,6 +345,48 @@ impl App {
 mod tests {
     use super::*;
     #[test]
+    fn group_selection_includes_whole_topics_and_skips_existing_copies() {
+        let catalog = community::bundled().unwrap();
+        let category = &catalog.entries[0].question.category;
+        let subject = category.split('/').next().unwrap();
+        let topic: Vec<_> = catalog
+            .entries
+            .iter()
+            .filter(|e| &e.question.category == category)
+            .collect();
+        let whole_subject: Vec<_> = catalog
+            .entries
+            .iter()
+            .filter(|e| e.question.category.split('/').next() == Some(subject))
+            .collect();
+        assert!(topic.len() > 1);
+        assert!(whole_subject.len() > topic.len());
+        let present = BTreeSet::from([topic[0].question.id]);
+        let mut checked = BTreeSet::new();
+        select_group(&topic, &mut checked, &present, true);
+        assert_eq!(checked.len(), topic.len() - 1);
+        select_group(&whole_subject, &mut checked, &present, true);
+        assert_eq!(checked.len(), whole_subject.len() - 1);
+        select_group(&topic, &mut checked, &present, false);
+        assert_eq!(checked.len(), whole_subject.len() - topic.len());
+        assert!(topic.iter().all(|e| !checked.contains(&e.question.id)));
+        select_group(&whole_subject, &mut checked, &present, true);
+        let bank = Bank {
+            version: 1,
+            questions: vec![topic[0].question.clone()],
+            category_labels: vec![],
+        };
+        let imported = community::selected(&catalog, &checked, &bank).unwrap();
+        assert_eq!(imported.questions.len(), whole_subject.len() - 1);
+        assert!(imported
+            .questions
+            .iter()
+            .all(|q| q.category.split('/').next() == Some(subject)));
+        select_group(&whole_subject, &mut checked, &present, false);
+        assert!(checked.is_empty());
+    }
+
+    #[test]
     fn modal_browses_filters_keeps_selection_and_closes_without_changing_bank() {
         let bank = Bank {
             version: 1,
@@ -332,14 +397,9 @@ mod tests {
         browser.set_catalog(community::bundled().unwrap(), &bank);
         browser.open = true;
         browser.checked.extend([1, 3]);
-        browser.subject = "Eletricidade CC".into();
-        browser.search = String::new();
+        browser.search = "Eletricidade CC".into();
         browser.error = true;
         browser.note = "Falha ao consultar o repositório. ".repeat(20);
-        let first_title = browser.catalog.as_ref().unwrap().entries[0]
-            .question
-            .title
-            .clone();
         let ctx = egui::Context::default();
         for (width, height) in [(740., 560.), (900., 640.), (1280., 800.)] {
             let mut shapes = Vec::new();
@@ -363,7 +423,7 @@ mod tests {
             for label in [
                 "Conferir 2 questões selecionadas",
                 "Fechar",
-                first_title.as_str(),
+                "Eletricidade CC (56)",
             ] {
                 let (clip, text) = shapes
                     .iter()

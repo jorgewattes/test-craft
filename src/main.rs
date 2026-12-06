@@ -9,6 +9,7 @@ mod import_view;
 mod model;
 mod moodle;
 mod pdf;
+mod preview_cache;
 mod storage;
 mod student_grid;
 mod updater;
@@ -86,7 +87,7 @@ fn tag(ui: &mut egui::Ui, s: &str, color: C, bg: C) {
 fn page_title(ui: &mut egui::Ui, title: &str, subtitle: &str) {
     ui.vertical(|ui| {
         ui.label(R::new(title).size(29.).strong());
-        small(ui, subtitle);
+        if !subtitle.is_empty() { small(ui, subtitle); }
     });
 }
 fn primary(ui: &mut egui::Ui, s: &str) -> egui::Response {
@@ -364,7 +365,7 @@ fn pick_picture() -> Result<Option<Picture>, String> {
     {
         let picture = Picture {
             name: p.file_name().unwrap_or_default().to_string_lossy().into(),
-            data: std::fs::read(p).map_err(|e| e.to_string())?,
+            data: std::fs::read(p).map_err(|e| e.to_string())?.into(),
             ..Default::default()
         };
         check_picture(&picture)?;
@@ -505,6 +506,7 @@ struct App {
     difficulty_filter: bank_view::DifficultyFilter,
     selected: Option<u64>,
     preview_seed: u64,
+    preview_cache: preview_cache::PreviewCache,
     draft: Question,
     edit_id: Option<u64>,
     validation: Option<Result<String, String>>,
@@ -648,6 +650,7 @@ impl App {
             question_filter: bank_view::QuestionFilter::All,
             difficulty_filter: bank_view::DifficultyFilter::All,
             preview_seed: 17,
+            preview_cache: Default::default(),
             edit_id: None,
             validation: None,
             validation_example: None,
@@ -931,18 +934,6 @@ impl App {
                     ui.add_space(3.);
                 }
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-                    if !compact {
-                        ui.label(
-                            R::new("Seu banco é local")
-                                .size(12.)
-                                .color(C::from_rgb(184, 203, 196)),
-                        );
-                        ui.label(
-                            R::new("Crie, salve e exporte.\nMesmo sem internet.")
-                                .size(11.)
-                                .color(C::from_rgb(151, 183, 170)),
-                        );
-                    }
                     if ui
                         .add(
                             egui::Button::new(
@@ -988,11 +979,9 @@ impl App {
                 self.checked
                     .extend(filtered.iter().map(|&i| self.bank.questions[i].id));
             }
-            if ui.button("Limpar seleção").clicked() {
-                self.checked.clear();
-            }
-            small(ui, format!("{} selecionadas no banco", self.checked.len()));
             if !self.checked.is_empty() {
+                if ui.button("Limpar seleção").clicked() { self.checked.clear(); }
+                small(ui, format!("{} selecionadas", self.checked.len()));
                 ui.menu_button("Ações", |ui| {
                     if ui.button("Exportar seleção").clicked() {
                         self.export_dialog = Some(selected_bank(&self.bank, &self.checked));
@@ -1028,34 +1017,18 @@ impl App {
     }
     fn bank_page(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            page_title(ui, "Banco de questões", "Uma boa questão. Inúmeras possibilidades.");
+            page_title(ui, "Banco de questões", "");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if primary(ui, "+  Nova questão").clicked() {
-                    self.begin_new()
-                }
-                if secondary(ui, "Importar banco").clicked() {
-                    self.import()
-                }
+                if primary(ui, "+ Nova questão").clicked() { self.begin_new(); }
+                ui.menu_button("Importar / exportar", |ui| {
+                    if ui.button("Importar arquivos JSON / Moodle XML").clicked() { self.import(); ui.close(); }
+                    if ui.button("Explorar banco comunitário").clicked() { self.community.open(&self.context, &self.bank); ui.close(); }
+                    if ui.button("Exportar banco").clicked() { self.export_bank(); ui.close(); }
+                });
             });
         });
-        ui.add_space(8.);
-        ui.horizontal(|ui| {
-            if secondary(ui, "Banco comunitário").clicked() {
-                self.community.open(&self.context, &self.bank);
-            }
-            small(ui, "Explore e importe questões compartilhadas por assunto e subtópico.");
-        });
-        ui.add_space(8.);
+        ui.add_space(16.);
         let cats = self.index.categories.clone();
-        small(
-            ui,
-            format!(
-                "{} questões  ·  {} categorias  ·  Salvo neste computador",
-                self.bank.questions.len(),
-                cats.len()
-            ),
-        );
-        ui.add_space(12.);
         let w = ui.available_width();
         let right = (w * 0.48).max(380.).min(w - 360.);
         let left = w - right - 20.;
@@ -1063,8 +1036,7 @@ impl App {
         ui.horizontal_top(|ui|{
             ui.allocate_ui_with_layout(Vec2::new(left,content_height),egui::Layout::top_down(egui::Align::Min),|ui|{
                 ui.horizontal(|ui|{
-                    ui.add_sized([left-105.,37.],egui::TextEdit::singleline(&mut self.search).background_color(INPUT_BG).hint_text("Buscar por título, assunto ou enunciado...").margin(Vec2::new(12.,10.)));
-                    if secondary(ui,"Exportar").clicked(){self.export_bank()}
+                    ui.add_sized([left,37.],egui::TextEdit::singleline(&mut self.search).background_color(INPUT_BG).hint_text("Buscar por título, assunto ou enunciado...").margin(Vec2::new(12.,10.)));
                 });
                 ui.add_space(8.);
                 small(ui,"Categoria / assunto");
@@ -1076,17 +1048,17 @@ impl App {
                 });
                 ui.add_space(8.);
                 ui.horizontal_wrapped(|ui| {
-                    small(ui, "Situação");
-                    for status in [bank_view::QuestionFilter::All, bank_view::QuestionFilter::Ready, bank_view::QuestionFilter::Error, bank_view::QuestionFilter::Draft] {
-                        if status == bank_view::QuestionFilter::Draft {
-                            draft_selectable_value(ui, &mut self.question_filter, status, status.label());
-                        } else if status == bank_view::QuestionFilter::Error {
-                            error_selectable_value(ui, &mut self.question_filter, status, status.label());
-                        } else { ui.selectable_value(&mut self.question_filter, status, status.label()); }
-                    }
-                });
-                ui.horizontal_wrapped(|ui| {
-                    small(ui, "Classificação");
+                    egui::ComboBox::from_id_salt("bank_status")
+                        .selected_text(format!("Situação: {}", self.question_filter.label()))
+                        .show_ui(ui, |ui| {
+                            for status in [bank_view::QuestionFilter::All, bank_view::QuestionFilter::Ready, bank_view::QuestionFilter::Error, bank_view::QuestionFilter::Draft] {
+                                if status == bank_view::QuestionFilter::Draft {
+                                    draft_selectable_value(ui, &mut self.question_filter, status, status.label());
+                                } else if status == bank_view::QuestionFilter::Error {
+                                    error_selectable_value(ui, &mut self.question_filter, status, status.label());
+                                } else { ui.selectable_value(&mut self.question_filter, status, status.label()); }
+                            }
+                        });
                     egui::ComboBox::from_id_salt("bank_difficulty")
                         .selected_text(self.difficulty_filter.label())
                         .show_ui(ui, |ui| {
@@ -1134,7 +1106,7 @@ impl App {
                                     let status = if error.is_some() {"Com erro · Revisar"} else if q.status==QuestionStatus::Draft {"Rascunho"} else if self.pending_validation.contains(&q.id) {"Validando…"} else {"Pronta"};
                                     let summary=format!("{} · {status}",q.category);
                                     ui.label(R::new(summary).size(12.).color(if error.is_some(){ERROR}else{MUTED})).on_hover_text(error.as_deref().unwrap_or("Abra para conferir a questão"));
-                                    difficulty_tag(ui, q.difficulty);
+                                    if q.difficulty.is_some() { difficulty_tag(ui, q.difficulty); }
                                 });
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{ui.label(R::new("›").size(23.).color(if selected{TEAL}else{MUTED}));});
                             });
@@ -1157,21 +1129,17 @@ impl App {
                         if ui.button("Ampliar prévia").clicked(){self.expanded_preview=true;}
                         ui.add_space(12.);ui.label(R::new(&q.title).size(20.).strong());
                         small(ui,&q.category);rule(ui);
-                        if let Some(e)=&error{ui.colored_label(ERROR,"Com erro · Edite para corrigir");ui.label(e);Self::show_question_preview(ui,&q,self.preview_seed,self.bank_examples.get(&q.id));}else if self.pending_validation.contains(&q.id){small(ui,"Validando questão…");ui.label(&q.text);}else{Self::show_question_preview(ui,&q,self.preview_seed,None);}
+                        if let Some(e)=&error{ui.colored_label(ERROR,"Com erro · Edite para corrigir");ui.label(e);Self::show_question_preview(ui,&q,self.preview_seed,self.bank_examples.get(&q.id),&mut self.preview_cache);}else if self.pending_validation.contains(&q.id){small(ui,"Validando questão…");ui.label(&q.text);}else{Self::show_question_preview(ui,&q,self.preview_seed,None,&mut self.preview_cache);}
                         ui.add_space(12.);
                         if !self.bank_examples.contains_key(&q.id) && secondary(ui,"Sortear novos valores").clicked(){self.preview_seed+=1;}
                         rule(ui);
-                        ui.horizontal(|ui|{if primary(ui,"Editar questão").clicked(){self.edit(q.clone())}if ui.button("···").on_hover_text("Duplicar ou excluir").clicked(){ui.memory_mut(|m|m.data.insert_temp(egui::Id::new("more"),true));}});
-                        let more=ui.memory(|m|m.data.get_temp::<bool>(egui::Id::new("more")).unwrap_or(false));
-                        if more{ui.horizontal(|ui|{
-                            if ui.button("Duplicar").clicked(){let mut copy=q.clone();copy.id=now();copy.title.push_str(" (cópia)");self.edit_id=None;self.draft=copy;self.page=1;self.dirty=true;self.validation=None; self.validation_example=None;}
-                            if ui.button("Excluir").clicked(){self.delete=Some(q.id)}
-                        });}
-                    });
-                    ui.add_space(12.);
-                    egui::Frame::new().fill(C::from_rgb(236,242,248)).corner_radius(9).inner_margin(16).show(ui,|ui|{
-                        ui.set_width(right-34.);ui.label(R::new("Uma questão, várias versões").size(12.).strong().color(C::from_rgb(73,101,125)));
-                        ui.label(R::new("Na prova, os valores e a ordem das alternativas são sorteados para cada aluno.").size(12.).color(C::from_rgb(93,118,139)));
+                        ui.horizontal(|ui| {
+                            if primary(ui,"Editar questão").clicked(){self.edit(q.clone())}
+                            ui.menu_button("Mais", |ui| {
+                                if ui.button("Duplicar").clicked(){let mut copy=q.clone();copy.id=now();copy.title.push_str(" (cópia)");self.edit_id=None;self.draft=copy;self.page=1;self.dirty=true;self.validation=None; self.validation_example=None;ui.close();}
+                                if ui.button("Excluir").clicked(){self.delete=Some(q.id);ui.close();}
+                            });
+                        });
                     });
                 }else{card().show(ui,|ui|{small(ui,"Selecione uma questão para ver a prévia.");});}
                 });
@@ -1251,24 +1219,23 @@ impl App {
         q: &Question,
         seed: u64,
         example: Option<&ValidationExample>,
+        cache: &mut preview_cache::PreviewCache,
     ) {
-        let result = if let Some(example) = example {
+        if example.is_some() {
             small(ui, "EXEMPLO QUE CAUSOU O ERRO · valores da validação");
-            example_preview(q, example)
-        } else {
-            display_preview(q, seed)
-        };
+        }
+        let result = cache.get(q, seed, example);
         match result {
-            Ok(p) => Self::show_instance(ui, &p, true),
+            Ok(p) => Self::show_instance(ui, p, true),
             Err(e) => {
-                ui.colored_label(ERROR, e);
+                ui.colored_label(ERROR, e.as_str());
                 ui.label(&q.text);
             }
         }
     }
     fn editor_page(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            page_title(ui, if self.edit_id.is_some() { "Editar questão" } else { "Nova questão" }, "Escreva uma vez. Deixe os números variarem.");
+            page_title(ui, if self.edit_id.is_some() { "Editar questão" } else { "Nova questão" }, "");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if primary(ui, "Salvar questão").clicked() {
                     let result = self.validate_draft();
@@ -1321,7 +1288,7 @@ impl App {
                     }
                     card().stroke(Stroke::new(1f32,if self.draft.status==QuestionStatus::Draft{DRAFT_LINE}else{LINE})).show(ui,|ui|{
                         ui.label(R::new("1   Identificação e enunciado").size(16.).strong());ui.add_space(10.);
-                        let before=self.draft.clone();
+                        let before=(self.draft.status.clone(),self.draft.difficulty,self.draft.title.clone(),self.draft.category.clone(),self.draft.text.clone());
                         field(ui,"Título da questão",&mut self.draft.title);
                         ui.horizontal(|ui| {
                             small(ui,"Status da questão");
@@ -1372,7 +1339,7 @@ impl App {
                         if !self.draft.pictures.is_empty(){small(ui,"0 = automático. Com uma medida, mantém a proporção; com as duas, usa o tamanho informado. Limites: 180 × 220 mm.");}
                         if resized{self.dirty=true;self.validation=None;self.validation_example=None;}
                         if let Some(i)=remove{self.draft.pictures.remove(i);self.dirty=true;self.validation=None; self.validation_example=None;}
-                        if before.status!=self.draft.status||before.difficulty!=self.draft.difficulty||before.title!=self.draft.title||before.category!=self.draft.category||before.text!=self.draft.text{self.dirty=true;self.validation=None; self.validation_example=None;}
+                        if before.0!=self.draft.status||before.1!=self.draft.difficulty||before.2!=self.draft.title||before.3!=self.draft.category||before.4!=self.draft.text{self.dirty=true;self.validation=None; self.validation_example=None;}
                     });
                     ui.add_space(12.);
                     card().show(ui,|ui|{
@@ -1426,7 +1393,7 @@ impl App {
                         small(ui,"PRÉVIA AO VIVO");
                         if ui.button("Ampliar prévia").clicked(){self.expanded_preview=true;}
                         ui.add_space(12.);
-                        Self::show_question_preview(ui,&self.draft,self.preview_seed,self.validation_example.as_ref());
+                        Self::show_question_preview(ui,&self.draft,self.preview_seed,self.validation_example.as_ref(),&mut self.preview_cache);
                         ui.add_space(10.);if self.validation_example.is_none() && secondary(ui,"Sortear valores").clicked(){self.preview_seed+=1;}
                     });
                     if let Some(result)=&self.validation{
@@ -1437,10 +1404,11 @@ impl App {
                     }
                     ui.add_space(12.);
                     card().show(ui,|ui|{
-                        ui.label(R::new("Ajuda com fórmulas").size(13.).strong());
+                        egui::CollapsingHeader::new("Ajuda com fórmulas").show(ui, |ui| {
                         small(ui,"Operações: +  -  *  /  ^\nFunções: sqrt, abs, sin, cos, tan,\nln, log, log10, exp, rnd(min,max)\nConstantes: pi, e");
                         rule(ui);small(ui,"Exemplo de enunciado:\nUm carro percorre {d} m em {t} s.\n\nExemplo de alternativa:\n{={d}/{t}} m/s");
                         small(ui,"Use ponto ou vírgula decimal nas fórmulas. Em rnd(min,max), separe os limites por vírgula e use ponto decimal: {={d}*rnd(0.8,1.2)}. Limites iguais reutilizam o mesmo fator no enunciado e nas alternativas desta versão. O sorteio aceita decimais e muda a cada versão. Resultados com até duas casas.");
+                        });
                     });
                 });
             });
@@ -1483,7 +1451,7 @@ impl App {
     }
     fn proof_page(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui|{
-            page_title(ui, "Criar prova", "Versões diferentes. A mesma facilidade para corrigir.");
+            page_title(ui, "Criar prova", "");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
                 if primary(ui,"Exportar PDFs").clicked(){
                     if self.batch.is_some()||self.build_batch(){
@@ -1508,7 +1476,8 @@ impl App {
                         ui.columns(2,|cols|{field(&mut cols[0],"Professor(a)",&mut self.setup.teacher);field(&mut cols[1],"Turma / curso",&mut self.setup.class_name);});
                         field(ui,"Data",&mut self.setup.date);
                         rule(ui);
-                        ui.label(R::new("Identidade da instituição").strong().color(TEAL));
+                        egui::CollapsingHeader::new("Logo da instituição")
+                            .default_open(self.setup.logo.is_some()).show(ui, |ui| {
                         small(ui,"Logo opcional · PNG ou JPEG. A prova também funciona sem imagem.");
                         if let Some(logo) = &self.setup.logo { show_pictures(ui, std::slice::from_ref(logo)); }
                         ui.horizontal(|ui| {
@@ -1516,6 +1485,7 @@ impl App {
                                 match pick_picture(){Ok(Some(p))=>{self.setup.logo=Some(p);changed=true;},Err(e)=>self.notify(e,true),_=>{}}
                             }
                             if self.setup.logo.is_some() && ui.button("Remover logo").clicked(){self.setup.logo=None;changed=true;}
+                        });
                         });
                         changed|=old!=(self.setup.title.clone(),self.setup.institution.clone(),self.setup.teacher.clone(),self.setup.class_name.clone(),self.setup.date.clone());
                     });ui.add_space(12.);
@@ -1578,27 +1548,10 @@ impl App {
                         self.setup.names = grid.names();
                     });ui.add_space(12.);
                     card().show(ui,|ui|{
+                        egui::CollapsingHeader::new("Opções do sorteio").show(ui, |ui| {
                         ui.horizontal(|ui|{small(ui,"Identificador do sorteio");changed|=ui.add(egui::DragValue::new(&mut self.setup.seed).range(0..=999_999_999u64)).changed();if ui.button("Novo").clicked(){self.setup.seed=now()%999_999_999;changed=true;}});
                         small(ui,"O mesmo banco, lista e identificador reproduzem as mesmas provas.");
-                    });
-                    ui.add_space(12.);
-                    card().show(ui,|ui|{
-                        ui.label(R::new("Prévia em PDF").size(18.).strong());
-                        ui.add_space(10.);
-                        if let Some(batch)=&self.batch{
-                            small(ui,format!("{} alunos · {} questões por versão",batch.students.len(),batch.students[0].questions.len()));
-                            ui.add_space(12.);
-                            if primary(ui,"Abrir prévia").clicked(){self.exam_preview.open=true;}
-                            small(ui,"Confira as páginas, troque de aluno e ajuste a ordem das questões na janela de prévia.");
-                        }else{
-                            ui.label("Preencha os dados, escolha as quantidades e adicione os alunos.");
-                            ui.add_space(12.);
-                            small(ui,"Clique em Conferir prévia para abrir as páginas da prova.");
-                        }
-                    });ui.add_space(12.);
-                    egui::Frame::new().fill(PALE).corner_radius(9).inner_margin(18).show(ui,|ui|{
-                        ui.label(R::new("O que será salvo").strong().color(TEAL));
-                        small(ui,"• Todas as provas em um PDF\n• Gabarito consolidado em PDF");
+                        });
                     });
         });
         if self.setup.plan != previous_plan {
@@ -1619,7 +1572,7 @@ impl App {
     }
     fn files_page(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            page_title(ui, "Arquivos locais", "Seu trabalho organizado, com você.");
+            page_title(ui, "Arquivos locais", "");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if primary(ui, "Exportar banco").clicked() { self.export_bank() }
                 if secondary(ui, "Importar banco").clicked() { self.import() }
@@ -1768,7 +1721,7 @@ impl App {
         self.updater.install(ctx);
     }
     fn updates_page(&mut self, ui: &mut egui::Ui) {
-        page_title(ui, "Sobre e atualizações", "Novas versões, com seus arquivos sempre no computador.");
+        page_title(ui, "Sobre e atualizações", "");
         ui.add_space(PAGE_GAP);
         egui::ScrollArea::vertical().id_salt("about_updates").auto_shrink([false, false]).show(ui, |ui| {
             card().show(ui, |ui| {
@@ -2134,13 +2087,12 @@ impl App {
         }
         if self.expanded_preview {
             let question = if self.page == 1 {
-                Some(self.draft.clone())
+                Some(&self.draft)
             } else {
                 self.bank
                     .questions
                     .iter()
                     .find(|q| Some(q.id) == self.selected)
-                    .cloned()
             };
             let mut open = true;
             egui::Window::new("Prévia ampliada")
@@ -2163,7 +2115,7 @@ impl App {
                                 } else {
                                     self.bank_examples.get(&q.id)
                                 };
-                                Self::show_question_preview(ui, q, self.preview_seed, example);
+                                Self::show_question_preview(ui, q, self.preview_seed, example, &mut self.preview_cache);
                                 ui.add_space(16.);
                                 if example.is_none() && secondary(ui, "Sortear valores").clicked() {
                                     self.preview_seed += 1;
@@ -2325,44 +2277,6 @@ impl eframe::App for App {
             ctx.request_repaint_after(std::time::Duration::from_millis(16));
         }
         self.sidebar(ctx);
-        egui::TopBottomPanel::top("topbar")
-            .exact_height(60.)
-            .frame(
-                egui::Frame::new()
-                    .fill(C::WHITE)
-                    .inner_margin(Margin::symmetric(28, 11)),
-            )
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    small(ui, "Seu espaço");
-                    ui.label(R::new("/").color(LINE));
-                    ui.label(
-                        R::new(
-                            [
-                                "Banco de questões",
-                                "Elaborar questão",
-                                "Criar prova",
-                                "Arquivos locais",
-                                "Sobre e atualizações",
-                            ][self.page],
-                        )
-                        .size(12.),
-                    );
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        egui::Frame::new()
-                            .fill(PALE)
-                            .corner_radius(20)
-                            .inner_margin(Margin::symmetric(10, 4))
-                            .show(ui, |ui| {
-                                ui.label(R::new("P").size(12.).strong().color(TEAL));
-                            });
-                        small(ui, "Professor(a)");
-                        ui.add_space(12.);
-                        dot(ui, TEAL);
-                        small(ui, "Modo local");
-                    });
-                });
-            });
         egui::TopBottomPanel::bottom("status")
             .min_height(35.)
             .frame(

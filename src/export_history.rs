@@ -115,7 +115,7 @@ mod tests {
         .unwrap();
         batch.logo = Some(Picture {
             name: "Logo".into(),
-            data: include_bytes!("../assets/test-craft.png").to_vec(),
+            data: include_bytes!("../assets/test-craft.png").as_slice().into(),
             ..Default::default()
         });
         save(&data, &output, &batch).unwrap();

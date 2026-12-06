@@ -82,7 +82,9 @@ impl Variable {
 #[derive(Clone, Default, Serialize, Deserialize, Debug, PartialEq)]
 pub struct Picture {
     pub name: String,
-    pub data: Vec<u8>,
+    // Immutable bytes are shared across bank snapshots and students' versions.
+    // The serialized format remains a JSON array, compatible with older banks.
+    pub data: std::sync::Arc<[u8]>,
     #[serde(default)]
     pub width_mm: f64,
     #[serde(default)]
@@ -735,7 +737,7 @@ fn picture_hash(pictures: &[Picture]) -> u64 {
     }
     h.finish()
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ValidationExample {
     pub values: BTreeMap<String, f64>,
     seed: u64,
@@ -1487,7 +1489,7 @@ pub fn check_picture(p: &Picture) -> Result<(), String> {
     if p.data.len() > 5_000_000 {
         return Err("Cada imagem pode ter até 5 MB.".into());
     }
-    let reader = image::ImageReader::new(std::io::Cursor::new(&p.data))
+    let reader = image::ImageReader::new(std::io::Cursor::new(p.data.as_ref()))
         .with_guessed_format()
         .map_err(|e| e.to_string())?;
     let (w, h) = reader
@@ -1676,7 +1678,7 @@ fn imported_picture(name: String, encoded: &str, issues: &mut Vec<String>) -> Op
     let result = decode64(encoded).and_then(|data| {
         let picture = Picture {
             name: name.clone(),
-            data,
+            data: data.into(),
             ..Default::default()
         };
         check_picture(&picture)?;
@@ -1965,6 +1967,41 @@ pub fn import_xml(path: &Path) -> Result<Bank, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn image_buffers_are_shared_across_snapshots_and_students_with_legacy_json() {
+        use std::sync::Arc;
+        let mut bank = examples();
+        let picture = Picture {
+            name: "Diagrama".into(),
+            data: include_bytes!("../assets/test-craft.png").as_slice().into(),
+            ..Default::default()
+        };
+        for q in &mut bank.questions {
+            q.pictures.push(picture.clone());
+        }
+        let snapshot = bank.clone();
+        assert!(Arc::ptr_eq(&bank.questions[0].pictures[0].data, &snapshot.questions[0].pictures[0].data));
+        let batch = generate(
+            &bank, &[("Mecânica".into(), 2)], "Ana\nBruno\nCarla", 2026,
+            "Física", "Escola", "Professor", "06/12/2026", "A",
+        ).unwrap();
+        for student in &batch.students {
+            for question in &student.questions {
+                assert!(Arc::ptr_eq(&picture.data, &question.pictures[0].data));
+            }
+        }
+        let json = serde_json::to_value(&bank).unwrap();
+        let bytes = &json["questions"][0]["pictures"][0]["data"];
+        assert!(bytes.is_array());
+        assert_eq!(bytes[0], 137); // Original PNG byte array, no wrapper or new format.
+        let reopened: Bank = serde_json::from_value(json).unwrap();
+        assert_eq!(bank.questions, reopened.questions);
+        let mut edited = bank.questions[0].pictures[0].clone();
+        Arc::make_mut(&mut edited.data)[0] = 0;
+        assert_eq!(picture.data[0], 137);
+        assert_eq!(bank.questions[0].pictures[0].data[0], 137);
+    }
+
     #[test]
     fn difficulty_plans_persist_rename_and_reject_overlapping_or_insufficient_pools() {
         let mut bank = examples();

@@ -1,3 +1,13 @@
+# Test Craft 0.4.9
+
+- Tela principal com mais espaço para questões: removidas informações repetidas, importação/exportação reunidas em menu e filtros compactos. Ações de duplicar/excluir continuam no menu da prévia.
+- Ajuda de fórmulas, logo e opções do sorteio recolhíveis; criação de prova com foco nos dados, categorias e alunos, mantendo prévia e exportação no cabeçalho.
+- Prévia reutilizada enquanto questão, sorteio e exemplo de validação não mudam, incluindo erros; armazenamento limitado à prévia atual.
+- Imagens imutáveis compartilhadas em memória entre banco, edição, validação e versões dos alunos, sem alterar JSON, SQLite, Moodle ou PDFs. Abertura do banco evita copiar cada payload antes de desserializar.
+- Gravações sem alterações evitam montar um índice adicional; transações atômicas, validação de integridade e proteção entre janelas mantidas.
+- Banco comunitário seleciona assuntos/subtópicos completos com contagens e evita importar cópias já presentes; guias de uso atualizados.
+- MSI e ZIP sem assinatura digital, mantendo a distribuição anterior, com SHA-256 e validação ICE obrigatória na publicação.
+
 # Test Craft 0.4.8
 
 - Banco comunitário com busca, filtros e confirmação sempre acessíveis; somente a lista de questões rola, com mais espaço para navegar e prévias.

@@ -154,7 +154,7 @@ mod tests {
         bank.category_labels = vec!["Vazia/Subcategoria".into()];
         let picture = Picture {
             name: "Figura < & \"".into(),
-            data: include_bytes!("../assets/test-craft.png").to_vec(),
+            data: include_bytes!("../assets/test-craft.png").as_slice().into(),
             ..Default::default()
         };
         bank.questions[0].pictures = vec![picture.clone()];

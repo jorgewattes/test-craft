@@ -475,7 +475,7 @@ impl Pdf {
             if image::guess_format(&pic.data).ok() == Some(image::ImageFormat::Jpeg) {
                 let mut jpeg = Vec::new();
                 if w == img.width() && h == img.height() && img.color() == image::ColorType::Rgb8 {
-                    jpeg = pic.data.clone();
+                    jpeg = pic.data.to_vec();
                 } else {
                     let _ = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 90)
                         .encode(rgb.as_raw(), w, h, image::ExtendedColorType::Rgb8);
@@ -859,7 +859,7 @@ mod tests {
     fn millimeter_sizes_survive_save_and_match_preview_and_pdf() {
         let mut pic = Picture {
             name: "Dimensões".into(),
-            data: include_bytes!("../assets/test-craft.png").to_vec(),
+            data: include_bytes!("../assets/test-craft.png").as_slice().into(),
             width_mm: 60.,
             height_mm: 25.,
         };
@@ -907,7 +907,7 @@ mod tests {
         let mut first = Pdf::new("Compressão", "Ana");
         let pic = Picture {
             name: "Diagrama".into(),
-            data: include_bytes!("../assets/test-craft.png").to_vec(),
+            data: include_bytes!("../assets/test-craft.png").as_slice().into(),
             width_mm: 30.,
             height_mm: 30.,
         };
@@ -968,7 +968,7 @@ mod tests {
             .encode(rgb.as_raw(), 120, 100, image::ExtendedColorType::Rgb8)
             .unwrap();
         let pic = Picture {
-            data: data.clone(),
+            data: data.clone().into(),
             width_mm: 30.,
             height_mm: 25.,
             ..Default::default()
@@ -986,7 +986,7 @@ mod tests {
         .write_to(&mut png, image::ImageFormat::Png)
         .unwrap();
         let pic = Picture {
-            data: png.into_inner(),
+            data: png.into_inner().into(),
             ..Default::default()
         };
         pdf.picture(&pic, false);
@@ -1060,7 +1060,7 @@ mod tests {
         assert!(old.students[0].questions[0].category.is_empty());
         batch.logo = Some(Picture {
             name: "Logo de exemplo".into(),
-            data: include_bytes!("../assets/test-craft.png").to_vec(),
+            data: include_bytes!("../assets/test-craft.png").as_slice().into(),
             ..Default::default()
         });
         let reopened: Batch = serde_json::from_slice(&serde_json::to_vec(&batch).unwrap()).unwrap();
@@ -1238,7 +1238,7 @@ mod tests {
             .unwrap();
         let picture = Picture {
             name: "Diagrama de teste".into(),
-            data: bytes.into_inner(),
+            data: bytes.into_inner().into(),
             ..Default::default()
         };
         check_picture(&picture).unwrap();
@@ -1334,7 +1334,7 @@ João",
         .unwrap();
         let pic = Picture {
             name: "Logo".into(),
-            data: include_bytes!("../assets/test-craft.png").to_vec(),
+            data: include_bytes!("../assets/test-craft.png").as_slice().into(),
             ..Default::default()
         };
         batch.logo = Some(pic.clone());

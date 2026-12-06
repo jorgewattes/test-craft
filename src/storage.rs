@@ -41,7 +41,7 @@ mod tests {
         bank.questions[0].source_xml = Some("<question>original &amp; conteúdo</question>".into());
         bank.questions[0].pictures.push(crate::model::Picture {
             name: "foto".into(),
-            data: vec![0, 255, 8],
+            data: vec![0, 255, 8].into(),
             width_mm: 65.,
             height_mm: 32.5,
         });
@@ -324,18 +324,14 @@ impl BankStore {
             let mut stmt = tx
                 .prepare("SELECT id, category, payload FROM questions ORDER BY position")
                 .map_err(|e| e.to_string())?;
-            let rows = stmt
-                .query_map([], |r| {
-                    Ok((
-                        r.get::<_, String>(0)?,
-                        r.get::<_, String>(1)?,
-                        r.get::<_, Vec<u8>>(2)?,
-                    ))
-                })
-                .map_err(|e| e.to_string())?;
-            for row in rows {
-                let (id, category, payload) = row.map_err(|e| e.to_string())?;
-                let q: Question = serde_json::from_slice(&payload).map_err(|e| e.to_string())?;
+            let mut rows = stmt.query([]).map_err(|e| e.to_string())?;
+            while let Some(row) = rows.next().map_err(|e| e.to_string())? {
+                let id: &str = row.get_ref(0).and_then(|v| Ok(v.as_str()?)).map_err(|e| e.to_string())?;
+                let category: &str = row.get_ref(1).and_then(|v| Ok(v.as_str()?)).map_err(|e| e.to_string())?;
+                // Deserialize directly from SQLite's row buffer, avoiding a second
+                // full allocation/copy of every question and its encoded images.
+                let payload = row.get_ref(2).and_then(|v| Ok(v.as_blob()?)).map_err(|e| e.to_string())?;
+                let q: Question = serde_json::from_slice(payload).map_err(|e| e.to_string())?;
                 if q.id.to_string() != id || q.category != category {
                     return Err(
                         "Banco inconsistente: identificação ou categoria divergente.".into(),
@@ -372,11 +368,6 @@ impl BankStore {
         if ids.len() != bank.questions.len() {
             return Err("Banco com identificadores repetidos.".into());
         }
-        let old: BTreeMap<_, _> = previous
-            .into_iter()
-            .flat_map(|b| b.questions.iter().enumerate())
-            .map(|(i, q)| (q.id, (i, q)))
-            .collect();
         let tx = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -401,6 +392,11 @@ impl BankStore {
         }) {
             return tx.commit().map_err(|e| e.to_string());
         }
+        let old: BTreeMap<_, _> = previous
+            .into_iter()
+            .flat_map(|b| b.questions.iter().enumerate())
+            .map(|(i, q)| (q.id, (i, q)))
+            .collect();
         let old_labels: Option<BTreeSet<String>> = previous.map(|bank| {
             categories(bank)
                 .into_iter()
