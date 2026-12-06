@@ -154,7 +154,7 @@ Se o login expirar, abra novamente o atalho. Não envie senhas ou tokens pelo ch
 
 No Craft Anything, o perfil **Codex Caderno GitHub** usa o executor do Craft (`build_command_run`) com seu usuário habitual do Windows. Se o terminal isolado informar **CodexSandboxOffline**, o Codex deve repetir a verificação por esse executor antes de solicitar um novo login. Se o executor estiver indisponível, abra o Codex ou o PowerShell com seu usuário habitual do Windows.
 
-O projeto fica em **C:\dev\moodtest2\app**, branch **main**, no repositório **jorgewattes/test-craft**. A versão preparada para publicação é **0.4.8**, com MSI, ZIP e SHA-256. A confirmação da publicação fica em **release-verification.json**. A publicação por tag gera os pacotes no GitHub Actions; só está concluída quando o workflow terminar e os quatro arquivos estiverem disponíveis na Release. A validação ICE do MSI é obrigatória no workflow.
+O projeto fica em **C:\dev\moodtest2\app**, branch **main**, no repositório **jorgewattes/test-craft**. A versão **0.4.8** está publicada com MSI, ZIP e SHA-256. A confirmação da publicação e da integridade dos downloads fica em **release-verification.json**. A publicação por tag gera os pacotes no GitHub Actions; só está concluída quando o workflow terminar e os quatro arquivos estiverem disponíveis na Release. A validação ICE do MSI é obrigatória no workflow.
 
 Com Rust e Visual Studio Build Tools instalados:
 
