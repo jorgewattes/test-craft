@@ -79,10 +79,14 @@ impl Variable {
         }
     }
 }
-#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
+#[derive(Clone, Default, Serialize, Deserialize, Debug, PartialEq)]
 pub struct Picture {
     pub name: String,
     pub data: Vec<u8>,
+    #[serde(default)]
+    pub width_mm: f64,
+    #[serde(default)]
+    pub height_mm: f64,
 }
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
 pub struct Answer {
@@ -1475,6 +1479,11 @@ pub fn examples() -> Bank {
 }
 
 pub fn check_picture(p: &Picture) -> Result<(), String> {
+    if !p.width_mm.is_finite() || !(0.0..=180.0).contains(&p.width_mm)
+        || !p.height_mm.is_finite() || !(0.0..=220.0).contains(&p.height_mm)
+    {
+        return Err("Tamanho da imagem inválido: largura de 0 a 180 mm e altura de 0 a 220 mm (0 = automático).".into());
+    }
     if p.data.len() > 5_000_000 {
         return Err("Cada imagem pode ter até 5 MB.".into());
     }
@@ -1668,6 +1677,7 @@ fn imported_picture(name: String, encoded: &str, issues: &mut Vec<String>) -> Op
         let picture = Picture {
             name: name.clone(),
             data,
+            ..Default::default()
         };
         check_picture(&picture)?;
         Ok(picture)

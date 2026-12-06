@@ -1,3 +1,11 @@
+# Test Craft 0.4.8
+
+- Banco comunitário com busca, filtros e confirmação sempre acessíveis; somente a lista de questões rola, com mais espaço para navegar e prévias.
+- Fontes e configurações em seção recolhível, repositório padrão compartilhado com o atualizador e mensagens específicas para catálogo ausente, limite do GitHub e falha de conexão.
+- Publicação das 50 questões do banco local, em oito arquivos por subtópico, preservando fórmulas, alternativas e 18 imagens. Os seis exemplos anteriores continuam disponíveis na cópia incluída e no GitHub.
+- Melhorias de importação Moodle, compatibilidade dos cálculos, prévias e PDFs acumuladas desde a versão anterior.
+- MSI e ZIP sem assinatura digital, com SHA-256 e validação ICE obrigatória na publicação.
+
 # Test Craft 0.4.7
 
 - Banco evita gravações sem alterações, reaproveita comandos de exclusão em lote e abre o esquema existente sem refazer sua criação; substituições completas removem questões antigas na mesma transação.

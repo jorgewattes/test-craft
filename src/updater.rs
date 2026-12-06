@@ -409,12 +409,12 @@ impl Updater {
     }
 }
 
-fn curl_path() -> std::path::PathBuf {
+pub(crate) fn curl_path() -> std::path::PathBuf {
     std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:/Windows".into()))
         .join("System32/curl.exe")
 }
 
-fn hidden_command(exe: &std::ffi::OsStr) -> std::process::Command {
+pub(crate) fn hidden_command(exe: &std::ffi::OsStr) -> std::process::Command {
     let mut command = std::process::Command::new(exe);
     #[cfg(windows)]
     {

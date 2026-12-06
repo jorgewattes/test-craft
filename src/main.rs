@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod bank_view;
 mod category_view;
+mod community;
+mod community_view;
 mod exam_preview;
 mod export_history;
 mod import_view;
@@ -340,6 +342,12 @@ fn show_pictures(ui: &mut egui::Ui, pictures: &[Picture]) {
             Some(t)
         });
         if let Some(t) = texture {
+            if p.width_mm > 0. || p.height_mm > 0. {
+                let (w, h) = pdf::picture_dimensions(p, t.size()[0] as u32, t.size()[1] as u32, pdf::WIDTH - 2. * pdf::MARGIN, pdf::HEIGHT - 2. * pdf::MARGIN - 90.);
+                let scale = (ui.available_width() / w as f32).min(200. / h as f32).min(1.);
+                ui.add(egui::Image::new(&t).fit_to_exact_size(Vec2::new(w as f32 * scale, h as f32 * scale)).maintain_aspect_ratio(false));
+                continue;
+            }
             ui.add(
                 egui::Image::new(&t)
                     .max_width(ui.available_width())
@@ -357,6 +365,7 @@ fn pick_picture() -> Result<Option<Picture>, String> {
         let picture = Picture {
             name: p.file_name().unwrap_or_default().to_string_lossy().into(),
             data: std::fs::read(p).map_err(|e| e.to_string())?,
+            ..Default::default()
         };
         check_picture(&picture)?;
         Ok(Some(picture))
@@ -531,6 +540,7 @@ struct App {
     export_dialog: Option<Bank>,
     category_delete: Option<String>,
     category_delete_destination: String,
+    community: community_view::Browser,
     import_review: Option<ImportReview>,
     import_loading: Option<std::sync::mpsc::Receiver<Result<ImportReview, String>>>,
     import_errors: bool,
@@ -674,6 +684,7 @@ impl App {
             export_dialog: None,
             category_delete: None,
             category_delete_destination: String::new(),
+            community: community_view::Browser::default(),
             import_review: None,
             import_loading: None,
             import_errors: true,
@@ -1028,6 +1039,13 @@ impl App {
             });
         });
         ui.add_space(8.);
+        ui.horizontal(|ui| {
+            if secondary(ui, "Banco comunitário").clicked() {
+                self.community.open(&self.context, &self.bank);
+            }
+            small(ui, "Explore e importe questões compartilhadas por assunto e subtópico.");
+        });
+        ui.add_space(8.);
         let cats = self.index.categories.clone();
         small(
             ui,
@@ -1337,7 +1355,22 @@ impl App {
                             if ui.button("+ Imagem no enunciado").clicked(){match pick_picture(){Ok(Some(p))=>{self.draft.pictures.push(p);self.dirty=true;self.validation=None; self.validation_example=None;},Ok(None)=>{},Err(e)=>self.validation=Some(Err(e))}}
                             small(ui,format!("{} imagens · PNG / JPG",self.draft.pictures.len()));
                         });
-                        let mut remove=None;for (i,p) in self.draft.pictures.iter().enumerate(){ui.horizontal(|ui|{small(ui,&p.name);if ui.button("Remover").clicked(){remove=Some(i)}});}
+                        let mut remove=None;
+                        let mut resized=false;
+                        for (i,p) in self.draft.pictures.iter_mut().enumerate(){
+                            ui.push_id(("statement_image",i),|ui|{
+                                ui.horizontal_wrapped(|ui|{
+                                    small(ui,&p.name);
+                                    ui.label("Largura (mm)");
+                                    resized|=ui.add(egui::DragValue::new(&mut p.width_mm).speed(0.5).range(0.0..=180.0).max_decimals(1)).changed();
+                                    ui.label("Altura (mm)");
+                                    resized|=ui.add(egui::DragValue::new(&mut p.height_mm).speed(0.5).range(0.0..=220.0).max_decimals(1)).changed();
+                                    if ui.button("Remover").clicked(){remove=Some(i)}
+                                });
+                            });
+                        }
+                        if !self.draft.pictures.is_empty(){small(ui,"0 = automático. Com uma medida, mantém a proporção; com as duas, usa o tamanho informado. Limites: 180 × 220 mm.");}
+                        if resized{self.dirty=true;self.validation=None;self.validation_example=None;}
                         if let Some(i)=remove{self.draft.pictures.remove(i);self.dirty=true;self.validation=None; self.validation_example=None;}
                         if before.status!=self.draft.status||before.difficulty!=self.draft.difficulty||before.title!=self.draft.title||before.category!=self.draft.category||before.text!=self.draft.text{self.dirty=true;self.validation=None; self.validation_example=None;}
                     });
@@ -1792,6 +1825,7 @@ impl App {
                 self.setup.question_order = batch.question_order.clone();
             }
         }
+        self.community_dialog(ctx);
         self.import_dialog(ctx);
         self.category_delete_dialog(ctx);
         if self.proof_category_dialog {

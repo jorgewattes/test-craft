@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "questions": [
+    {
+      "id": 1,
+      "title": "Resistores em série",
+      "category": "Eletricidade CC/Resistores equivalentes",
+      "status": "Ready",
+      "difficulty": "Easy",
+      "text": "Dois resistores de 10 Ω e 20 Ω são conectados em série. Qual é a resistência equivalente?",
+      "pictures": [],
+      "variables": [],
+      "answers": [
+        {
+          "text": "30 Ω",
+          "correct": true,
+          "pictures": []
+        },
+        {
+          "text": "15 Ω",
+          "correct": false,
+          "pictures": []
+        },
+        {
+          "text": "6,67 Ω",
+          "correct": false,
+          "pictures": []
+        },
+        {
+          "text": "200 Ω",
+          "correct": false,
+          "pictures": []
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Resistores iguais em paralelo",
+      "category": "Eletricidade CC/Resistores equivalentes",
+      "status": "Ready",
+      "difficulty": "Easy",
+      "text": "Dois resistores de 12 Ω são conectados em paralelo. Qual é a resistência equivalente?",
+      "pictures": [],
+      "variables": [],
+      "answers": [
+        {
+          "text": "6 Ω",
+          "correct": true,
+          "pictures": []
+        },
+        {
+          "text": "24 Ω",
+          "correct": false,
+          "pictures": []
+        },
+        {
+          "text": "12 Ω",
+          "correct": false,
+          "pictures": []
+        },
+        {
+          "text": "144 Ω",
+          "correct": false,
+          "pictures": []
+        }
+      ]
+    }
+  ]
+}

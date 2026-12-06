@@ -155,6 +155,7 @@ mod tests {
         let picture = Picture {
             name: "Figura < & \"".into(),
             data: include_bytes!("../assets/test-craft.png").to_vec(),
+            ..Default::default()
         };
         bank.questions[0].pictures = vec![picture.clone()];
         bank.questions[0].answers[0].pictures = vec![picture.clone()];

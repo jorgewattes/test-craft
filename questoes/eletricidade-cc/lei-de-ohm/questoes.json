@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "questions": [
+    {
+      "id": 1,
+      "title": "Corrente em um resistor de 6 Ω",
+      "category": "Eletricidade CC/Lei de Ohm",
+      "status": "Ready",
+      "difficulty": "Easy",
+      "text": "Um resistor de 6 Ω é ligado a uma fonte de 12 V. Qual é a corrente elétrica?",
+      "pictures": [],
+      "variables": [],
+      "answers": [
+        {
+          "text": "2 A",
+          "correct": true,
+          "pictures": []
+        },
+        {
+          "text": "0,5 A",
+          "correct": false,
+          "pictures": []
+        },
+        {
+          "text": "6 A",
+          "correct": false,
+          "pictures": []
+        },
+        {
+          "text": "72 A",
+          "correct": false,
+          "pictures": []
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Lei de Ohm com tensão variável",
+      "category": "Eletricidade CC/Lei de Ohm",
+      "status": "Ready",
+      "difficulty": "Medium",
+      "text": "Um resistor de 10 Ω recebe uma tensão de {v} V. Calcule a corrente em ampères.",
+      "pictures": [],
+      "variables": [
+        {
+          "name": "v",
+          "min": 10,
+          "max": 50,
+          "decimals": 0,
+          "values": [
+            10,
+            20,
+            30,
+            40,
+            50
+          ]
+        }
+      ],
+      "answers": [
+        {
+          "text": "{={v}/10} A",
+          "correct": true,
+          "pictures": []
+        },
+        {
+          "text": "{={v}*10} A",
+          "correct": false,
+          "pictures": []
+        },
+        {
+          "text": "{={v}+10} A",
+          "correct": false,
+          "pictures": []
+        },
+        {
+          "text": "{={v}/5} A",
+          "correct": false,
+          "pictures": []
+        }
+      ]
+    }
+  ]
+}

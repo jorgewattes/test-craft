@@ -143,10 +143,40 @@ fn text_width(s: &str, size: f64, bold: bool) -> f64 {
         })
         .sum()
 }
+#[derive(PartialEq)]
 struct PdfImage {
     width: u32,
     height: u32,
     data: Vec<u8>,
+    filter: &'static str,
+}
+fn compressed(data: &[u8]) -> Vec<u8> {
+    use std::io::Write;
+    let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+    encoder.write_all(data).expect("compress into memory");
+    encoder.finish().expect("finish in-memory compression")
+}
+fn image_references(page: &str, mapping: &[usize]) -> String {
+    // Replace each original reference once, including when old and new ids overlap.
+    let mut output = String::with_capacity(page.len());
+    let mut remaining = page;
+    while let Some(start) = remaining.find("/Im") {
+        output.push_str(&remaining[..start + 3]);
+        remaining = &remaining[start + 3..];
+        let digits = remaining.bytes().take_while(u8::is_ascii_digit).count();
+        if remaining[digits..].starts_with(" Do") {
+            if let Some(id) = remaining[..digits]
+                .parse::<usize>()
+                .ok()
+                .and_then(|i| mapping.get(i))
+            {
+                output.push_str(&id.to_string());
+                remaining = &remaining[digits..];
+            }
+        }
+    }
+    output.push_str(remaining);
+    output
 }
 fn wrapped_lines(t: &str, size: f64, bold: bool) -> Vec<String> {
     wrapped_lines_width(t, size, bold, WIDTH - 2. * MARGIN)
@@ -391,7 +421,14 @@ impl Pdf {
     pub fn picture(&mut self, pic: &Picture, centered: bool) {
         let height = picture_height(pic);
         self.ensure(height + 4.);
-        self.y -= self.image_at(pic, MARGIN, self.y, 350., 220., centered) + 12.;
+        self.y -= self.image_at(
+            pic,
+            MARGIN,
+            self.y,
+            WIDTH - 2. * MARGIN,
+            HEIGHT - 2. * MARGIN - 90.,
+            centered,
+        ) + 12.;
     }
     fn image_at(
         &mut self,
@@ -402,12 +439,22 @@ impl Pdf {
         max_h: f64,
         centered: bool,
     ) -> f64 {
-        use std::io::Write;
         if let Ok(img) = image::load_from_memory(&pic.data) {
+            let (dw, dh) = picture_dimensions(pic, img.width(), img.height(), max_w, max_h);
             // Composite transparent logos on white rather than turning them black.
-            let (layout_w, layout_h) = layout_image_dimensions(img.width(), img.height());
-            let mut rgba = if img.width() > 1280 || img.height() > 1280 {
-                img.thumbnail(1280, 1280).to_rgba8()
+            // 200 dpi at the printed size; never enlarge the source raster.
+            let raster_w = (dw * 200. / 72.).ceil().max(1.) as u32;
+            let raster_h = (dh * 200. / 72.).ceil().max(1.) as u32;
+            // Both axes need enough pixels when the user changes the aspect ratio.
+            let raster_scale = (raster_w as f64 / img.width() as f64)
+                .max(raster_h as f64 / img.height() as f64)
+                .min(1.);
+            let mut rgba = if raster_scale < 1. {
+                img.thumbnail(
+                    (img.width() as f64 * raster_scale).ceil() as u32,
+                    (img.height() as f64 * raster_scale).ceil() as u32,
+                )
+                .to_rgba8()
             } else {
                 img.to_rgba8()
             };
@@ -421,34 +468,48 @@ impl Pdf {
             }
             let rgb = image::DynamicImage::ImageRgba8(rgba).to_rgb8();
             let (w, h) = rgb.dimensions();
-            let scale = (max_w / layout_w).min(max_h / layout_h).min(1.);
-            let dw = layout_w * scale;
-            let dh = layout_h * scale;
             let x = if centered { (WIDTH - dw) / 2. } else { x };
-            let id = self.pictures.len();
-            let mut encoder =
-                flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
-            if encoder.write_all(rgb.as_raw()).is_ok() {
-                if let Ok(data) = encoder.finish() {
-                    self.page.push_str(&format!(
-                        "q {dw} 0 0 {dh} {x} {} cm /Im{id} Do Q\n",
-                        top - dh
-                    ));
-                    self.preview_page.push(PreviewOp::Image {
-                        x,
-                        top,
-                        width: dw,
-                        height: dh,
-                        picture: pic.clone(),
-                    });
-                    self.pictures.push(PdfImage {
-                        width: w,
-                        height: h,
-                        data,
-                    });
-                    return dh;
+            let mut data = compressed(rgb.as_raw());
+            let mut filter = "FlateDecode";
+            // Preserve JPEG compression for photos, and lossless compression for PNG diagrams.
+            if image::guess_format(&pic.data).ok() == Some(image::ImageFormat::Jpeg) {
+                let mut jpeg = Vec::new();
+                if w == img.width() && h == img.height() && img.color() == image::ColorType::Rgb8 {
+                    jpeg = pic.data.clone();
+                } else {
+                    let _ = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 90)
+                        .encode(rgb.as_raw(), w, h, image::ExtendedColorType::Rgb8);
+                }
+                if !jpeg.is_empty() && jpeg.len() < data.len() {
+                    data = jpeg;
+                    filter = "DCTDecode";
                 }
             }
+            let picture = PdfImage {
+                width: w,
+                height: h,
+                data,
+                filter,
+            };
+            let id = if let Some(id) = self.pictures.iter().position(|p| p == &picture) {
+                id
+            } else {
+                let id = self.pictures.len();
+                self.pictures.push(picture);
+                id
+            };
+            self.page.push_str(&format!(
+                "q {dw} 0 0 {dh} {x} {} cm /Im{id} Do Q\n",
+                top - dh
+            ));
+            self.preview_page.push(PreviewOp::Image {
+                x,
+                top,
+                width: dw,
+                height: dh,
+                picture: pic.clone(),
+            });
+            return dh;
         }
         0.
     }
@@ -456,16 +517,23 @@ impl Pdf {
         if !self.page.is_empty() {
             self.pages.push(std::mem::take(&mut self.page));
         }
-        let offset = self.pictures.len();
-        for i in (0..other.pictures.len()).rev() {
-            let from = format!("/Im{i} Do");
-            let to = format!("/Im{} Do", i + offset);
-            other.page = other.page.replace(&from, &to);
-            for page in &mut other.pages {
-                *page = page.replace(&from, &to);
-            }
+        let mut mapping = Vec::new();
+        for picture in std::mem::take(&mut other.pictures) {
+            let id = self
+                .pictures
+                .iter()
+                .position(|p| p == &picture)
+                .unwrap_or_else(|| {
+                    let id = self.pictures.len();
+                    self.pictures.push(picture);
+                    id
+                });
+            mapping.push(id);
         }
-        self.pictures.append(&mut other.pictures);
+        other.page = image_references(&other.page, &mapping);
+        for page in &mut other.pages {
+            *page = image_references(page, &mapping);
+        }
         self.pages.extend(other.finish_pages());
     }
     fn finish_pages(mut self) -> Vec<String> {
@@ -501,12 +569,18 @@ impl Pdf {
             .join(" ");
         for (i, page) in pages.iter().enumerate() {
             objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {WIDTH} {HEIGHT}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 {symbol_id} 0 R >> /XObject << {resources} >> >> /Contents {} 0 R >>",6+i*2).into_bytes());
-            objects.push(
-                format!("<< /Length {} >>\nstream\n{}\nendstream", page.len(), page).into_bytes(),
-            );
+            let data = compressed(page.as_bytes());
+            let mut stream = format!(
+                "<< /Filter /FlateDecode /Length {} >>\nstream\n",
+                data.len()
+            )
+            .into_bytes();
+            stream.extend(data);
+            stream.extend(b"\nendstream");
+            objects.push(stream);
         }
         for pic in pictures {
-            let mut obj=format!("<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length {} >>\nstream\n",pic.width,pic.height,pic.data.len()).into_bytes();
+            let mut obj=format!("<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /{} /Length {} >>\nstream\n",pic.width,pic.height,pic.filter,pic.data.len()).into_bytes();
             obj.extend(pic.data);
             obj.extend(b"\nendstream");
             objects.push(obj);
@@ -688,10 +762,45 @@ fn layout_image_dimensions(width: u32, height: u32) -> (f64, f64) {
 fn picture_height(pic: &Picture) -> f64 {
     image::load_from_memory(&pic.data)
         .map(|img| {
-            let (w, h) = layout_image_dimensions(img.width(), img.height());
-            h * (350. / w).min(220. / h).min(1.) + 12.
+            picture_dimensions(
+                pic,
+                img.width(),
+                img.height(),
+                WIDTH - 2. * MARGIN,
+                HEIGHT - 2. * MARGIN - 90.,
+            )
+            .1 + 12.
         })
         .unwrap_or(0.)
+}
+pub(crate) fn picture_dimensions(
+    pic: &Picture,
+    width: u32,
+    height: u32,
+    max_w: f64,
+    max_h: f64,
+) -> (f64, f64) {
+    let mm = 72. / 25.4;
+    let explicit_w = pic.width_mm.is_finite() && pic.width_mm > 0.;
+    let explicit_h = pic.height_mm.is_finite() && pic.height_mm > 0.;
+    let (w, h) = match (explicit_w, explicit_h) {
+        (true, true) => (pic.width_mm * mm, pic.height_mm * mm),
+        (true, false) => (
+            pic.width_mm * mm,
+            pic.width_mm * mm * height as f64 / width as f64,
+        ),
+        (false, true) => (
+            pic.height_mm * mm * width as f64 / height as f64,
+            pic.height_mm * mm,
+        ),
+        (false, false) => {
+            let (w, h) = layout_image_dimensions(width, height);
+            let scale = (350. / w).min(220. / h).min(1.);
+            (w * scale, h * scale)
+        }
+    };
+    let scale = (max_w / w).min(max_h / h).min(1.);
+    (w * scale, h * scale)
 }
 pub fn export(batch: &Batch, base: &Path) -> Result<PathBuf, String> {
     if batch.students.is_empty() {
@@ -747,6 +856,177 @@ pub fn export(batch: &Batch, base: &Path) -> Result<PathBuf, String> {
 mod tests {
     use super::*;
     #[test]
+    fn millimeter_sizes_survive_save_and_match_preview_and_pdf() {
+        let mut pic = Picture {
+            name: "Dimensões".into(),
+            data: include_bytes!("../assets/test-craft.png").to_vec(),
+            width_mm: 60.,
+            height_mm: 25.,
+        };
+        let saved = serde_json::to_vec(&pic).unwrap();
+        assert_eq!(pic, serde_json::from_slice::<Picture>(&saved).unwrap());
+        let legacy: Picture = serde_json::from_str(r#"{"name":"Antiga","data":[]}"#).unwrap();
+        assert_eq!((legacy.width_mm, legacy.height_mm), (0., 0.));
+        check_picture(&pic).unwrap();
+        let mm = 72. / 25.4;
+        let mut pdf = Pdf::new("Tamanhos em mm", "Aluno");
+        pdf.picture(&pic, true);
+        let (w, h) = match pdf.preview_page.last().unwrap() {
+            PreviewOp::Image { width, height, .. } => (*width, *height),
+            _ => panic!("missing preview image"),
+        };
+        assert!((w - 60. * mm).abs() < 1e-8 && (h - 25. * mm).abs() < 1e-8);
+        assert!((picture_height(&pic) - h - 12.).abs() < 1e-8);
+        // A stretched image must retain enough pixels for its longer printed axis.
+        assert_eq!(pdf.pictures[0].width, 256);
+        assert!(pdf.page.contains(&format!("q {w} 0 0 {h}")));
+        pic.height_mm = 0.;
+        let (w, h) = picture_dimensions(&pic, 400, 200, 510., 666.);
+        assert!((w - 60. * mm).abs() < 1e-8 && (h - 30. * mm).abs() < 1e-8);
+        pic.width_mm = 0.;
+        pic.height_mm = 40.;
+        let (w, h) = picture_dimensions(&pic, 400, 200, 510., 666.);
+        assert!((w - 80. * mm).abs() < 1e-8 && (h - 40. * mm).abs() < 1e-8);
+        for (width, height) in [
+            (181., 20.),
+            (20., 221.),
+            (-1., 20.),
+            (f64::NAN, 20.),
+            (20., f64::INFINITY),
+        ] {
+            pic.width_mm = width;
+            pic.height_mm = height;
+            assert!(check_picture(&pic).is_err());
+        }
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("checks/pdf-optimization");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("dimensions.pdf"), pdf.bytes()).unwrap();
+    }
+    #[test]
+    fn combined_pdf_reuses_images_and_compresses_page_content() {
+        let mut first = Pdf::new("Compressão", "Ana");
+        let pic = Picture {
+            name: "Diagrama".into(),
+            data: include_bytes!("../assets/test-craft.png").to_vec(),
+            width_mm: 30.,
+            height_mm: 30.,
+        };
+        first.picture(&pic, true);
+        first.picture(&pic, false);
+        assert_eq!(first.pictures.len(), 1);
+        assert!(first.pictures[0].width <= 237); // 30 mm at 200 dpi
+        let mut second = Pdf::new("Compressão", "Bruno");
+        let mut other = pic.clone();
+        other.width_mm = 40.;
+        other.height_mm = 40.;
+        second.picture(&other, true); // original 0 becomes 1
+        second.picture(&pic, true); // original 1 becomes 0
+        first.append(second);
+        assert_eq!(first.pictures.len(), 2);
+        assert!(first.pages.last().unwrap().contains("/Im1 Do"));
+        assert!(first.pages.last().unwrap().contains("/Im0 Do"));
+        let bytes = first.bytes();
+        let commands = page_content(&bytes);
+        assert_eq!(commands.matches(" Do Q").count(), 4);
+        assert_eq!(
+            String::from_utf8_lossy(&bytes)
+                .matches("/Subtype /Image")
+                .count(),
+            2
+        );
+        assert_eq!(
+            image_references(
+                "/Im0 Do /Im1 Do /Im10 Do",
+                &[1, 0, 2, 3, 4, 5, 6, 7, 8, 9, 11]
+            ),
+            "/Im1 Do /Im0 Do /Im11 Do"
+        );
+        let mut text = Pdf::new("Compressão", "Aluno");
+        for _ in 0..100 {
+            text.line(
+                "Questão repetida para medir a compressão do conteúdo",
+                10.,
+                false,
+            );
+        }
+        let raw_len = text.pages.iter().map(String::len).sum::<usize>() + text.page.len();
+        let bytes = text.bytes();
+        assert!(
+            bytes.len() < raw_len / 2,
+            "{} bytes versus {raw_len}",
+            bytes.len()
+        );
+        assert_eq!(page_content(&bytes).matches("Quest").count(), 100);
+    }
+    #[test]
+    fn jpeg_photos_keep_compact_encoding_and_white_transparency() {
+        let rgb = image::RgbImage::from_fn(120, 100, |x, y| {
+            image::Rgb([(x * 2) as u8, (y * 2) as u8, ((x * 7 + y * 11) % 256) as u8])
+        });
+        let mut data = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut data, 85)
+            .encode(rgb.as_raw(), 120, 100, image::ExtendedColorType::Rgb8)
+            .unwrap();
+        let pic = Picture {
+            data: data.clone(),
+            width_mm: 30.,
+            height_mm: 25.,
+            ..Default::default()
+        };
+        let mut pdf = Pdf::new("Foto JPEG", "Aluno");
+        pdf.picture(&pic, true);
+        assert_eq!(pdf.pictures[0].filter, "DCTDecode");
+        assert_eq!(pdf.pictures[0].data, data);
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
+            2,
+            2,
+            image::Rgba([0, 0, 0, 0]),
+        ))
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+        let pic = Picture {
+            data: png.into_inner(),
+            ..Default::default()
+        };
+        pdf.picture(&pic, false);
+        let mut rgb = Vec::new();
+        use std::io::Read;
+        flate2::read::ZlibDecoder::new(pdf.pictures[1].data.as_slice())
+            .read_to_end(&mut rgb)
+            .unwrap();
+        assert_eq!(rgb, vec![255; 12]);
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("checks/pdf-optimization");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("jpeg.pdf"), pdf.bytes()).unwrap();
+    }
+    fn page_content(bytes: &[u8]) -> String {
+        use std::io::Read;
+        let mut output = String::new();
+        let mut remaining = bytes;
+        while let Some(start) = remaining.windows(8).position(|w| w == b"\nstream\n") {
+            let dictionary = String::from_utf8_lossy(&remaining[..start]);
+            let length = dictionary
+                .rsplit("/Length ")
+                .next()
+                .unwrap()
+                .split_whitespace()
+                .next()
+                .unwrap()
+                .parse::<usize>()
+                .unwrap();
+            let data = &remaining[start + 8..start + 8 + length];
+            let dictionary = dictionary.rsplit("<<").next().unwrap();
+            if !dictionary.contains("/Subtype /Image") {
+                flate2::read::ZlibDecoder::new(data)
+                    .read_to_string(&mut output)
+                    .unwrap();
+            }
+            remaining = &remaining[start + 8 + length..];
+        }
+        output
+    }
+    #[test]
     fn exam_logo_categories_and_legacy_batches_roundtrip() {
         let bank = examples();
         let mut batch = generate(
@@ -781,6 +1061,7 @@ mod tests {
         batch.logo = Some(Picture {
             name: "Logo de exemplo".into(),
             data: include_bytes!("../assets/test-craft.png").to_vec(),
+            ..Default::default()
         });
         let reopened: Batch = serde_json::from_slice(&serde_json::to_vec(&batch).unwrap()).unwrap();
         assert_eq!(reopened.logo, batch.logo);
@@ -796,7 +1077,7 @@ mod tests {
         files.sort();
         assert_eq!(files, ["gabarito_consolidado.pdf", "todas_as_provas.pdf"]);
         let keys = fs::read(output.join("gabarito_consolidado.pdf")).unwrap();
-        let keys = String::from_utf8_lossy(&keys);
+        let keys = page_content(&keys);
         for student in &reopened.students {
             assert!(keys.contains(&literal(&student.name)));
             assert!(keys.contains(&literal(&format!("Q1: {}", letters(&student.questions[0])))));
@@ -894,7 +1175,7 @@ mod tests {
             let count = case["question_count"].as_u64().unwrap() as usize;
             batch.students[0].questions = vec![question.clone(); count];
             let bytes = exam(&batch, &batch.students[0]).bytes();
-            let content = String::from_utf8_lossy(&bytes);
+            let content = page_content(&bytes);
             for block in case["headers"].as_array().unwrap() {
                 for label in block.as_array().unwrap() {
                     let marker = format!("({}) Tj", label.as_str().unwrap());
@@ -958,6 +1239,7 @@ mod tests {
         let picture = Picture {
             name: "Diagrama de teste".into(),
             data: bytes.into_inner(),
+            ..Default::default()
         };
         check_picture(&picture).unwrap();
         let mut alignment = Pdf::new("Alinhamento", "Aluno");
@@ -984,7 +1266,8 @@ mod tests {
         let answer_command = alignment
             .page
             .lines()
-            .find(|line| line.contains("/Im1 Do"))
+            .filter(|line| line.contains("/Im0 Do"))
+            .nth(1)
             .unwrap();
         let x: f64 = answer_command
             .split_whitespace()
@@ -1052,6 +1335,7 @@ João",
         let pic = Picture {
             name: "Logo".into(),
             data: include_bytes!("../assets/test-craft.png").to_vec(),
+            ..Default::default()
         };
         batch.logo = Some(pic.clone());
         let mut question = batch.students[0].questions[0].clone();
@@ -1111,7 +1395,7 @@ João",
         let b = p.bytes();
         let s = String::from_utf8_lossy(&b);
         assert!(s.starts_with("%PDF-1.4"));
-        assert!(s.contains("\\343"));
+        assert!(page_content(&b).contains("\\343"));
         assert!(s.contains("/Count 2"));
         let start = s
             .rsplit("startxref\n")

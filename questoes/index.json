@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "files": [
+    "eletricidade-cc/lei-de-ohm/questoes.json",
+    "eletricidade-cc/resistores-equivalentes/questoes.json",
+    "eletricidade-cc/potencia-eletrica/questoes.json",
+    "eletricidade-cc/lei-de-ohm/banco-local.json",
+    "eletricidade-cc/malhas-facil/banco-local.json",
+    "eletricidade-cc/nos-facil/banco-local.json",
+    "eletricidade-cc/superposicao-facil/banco-local.json",
+    "eletricidade-cc/facil-potencia-eletrica/banco-local.json",
+    "eletricidade-cc/energia-eletrica/banco-local.json",
+    "eletricidade-cc/facil-associacao-de-resistores/banco-local.json",
+    "eletricidade-cc/media-associacao-de-resistores/banco-local.json"
+  ]
+}

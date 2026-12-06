@@ -116,6 +116,7 @@ mod tests {
         batch.logo = Some(Picture {
             name: "Logo".into(),
             data: include_bytes!("../assets/test-craft.png").to_vec(),
+            ..Default::default()
         });
         save(&data, &output, &batch).unwrap();
         assert_eq!(fs::read_dir(&output).unwrap().count(), 0);

@@ -1,6 +1,7 @@
 use std::{env, fs, path::PathBuf, process::Command};
 
 fn main() {
+    embed_community();
     println!("cargo:rerun-if-changed=assets/test-craft.ico");
     if !env::var("TARGET")
         .unwrap_or_default()
@@ -49,4 +50,38 @@ fn main() {
         .expect("Windows SDK Resource Compiler necessário para incorporar o ícone");
     assert!(status.success(), "Falha ao compilar o ícone Windows");
     println!("cargo:rustc-link-arg={}", res.display());
+}
+
+fn embed_community() {
+    let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("questoes");
+    println!("cargo:rerun-if-changed=questoes");
+    fn visit(root: &std::path::Path, folder: &std::path::Path, files: &mut Vec<PathBuf>) {
+        for entry in fs::read_dir(folder).expect("Pasta questoes ausente") {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                visit(root, &path, files);
+            } else if path.extension().is_some_and(|e| e == "json") {
+                assert!(path.starts_with(root));
+                files.push(path);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    visit(&root, &root, &mut files);
+    files.sort();
+    let mut code = String::from("const BUNDLED_FILES: &[(&str, &str)] = &[\n");
+    for path in files {
+        let relative = path
+            .strip_prefix(&root)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        code.push_str(&format!("({:?}, include_str!({:?})),\n", relative, path));
+    }
+    code.push_str("];\n");
+    fs::write(
+        PathBuf::from(env::var("OUT_DIR").unwrap()).join("community_files.rs"),
+        code,
+    )
+    .unwrap();
 }

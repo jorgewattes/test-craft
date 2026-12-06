@@ -42,6 +42,8 @@ mod tests {
         bank.questions[0].pictures.push(crate::model::Picture {
             name: "foto".into(),
             data: vec![0, 255, 8],
+            width_mm: 65.,
+            height_mm: 32.5,
         });
         bank.questions[0].import_issues.push("Revisar".into());
         bank.questions[1].category.clear(); // Invalid drafts remain saveable.

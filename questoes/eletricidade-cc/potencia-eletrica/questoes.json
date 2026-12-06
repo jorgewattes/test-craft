@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "questions": [
+    {
+      "id": 1,
+      "title": "Potência de um resistor",
+      "category": "Eletricidade CC/Potência elétrica",
+      "status": "Ready",
+      "difficulty": "Easy",
+      "text": "Um resistor é percorrido por uma corrente de 2 A e apresenta tensão de 12 V. Qual é a potência dissipada?",
+      "pictures": [],
+      "variables": [],
+      "answers": [
+        {
+          "text": "24 W",
+          "correct": true,
+          "pictures": []
+        },
+        {
+          "text": "6 W",
+          "correct": false,
+          "pictures": []
+        },
+        {
+          "text": "48 W",
+          "correct": false,
+          "pictures": []
+        },
+        {
+          "text": "14 W",
+          "correct": false,
+          "pictures": []
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Potência pela resistência",
+      "category": "Eletricidade CC/Potência elétrica",
+      "status": "Ready",
+      "difficulty": "Medium",
+      "text": "Uma corrente de 3 A percorre um resistor de 4 Ω. Qual é a potência dissipada?",
+      "pictures": [],
+      "variables": [],
+      "answers": [
+        {
+          "text": "36 W",
+          "correct": true,
+          "pictures": []
+        },
+        {
+          "text": "12 W",
+          "correct": false,
+          "pictures": []
+        },
+        {
+          "text": "7 W",
+          "correct": false,
+          "pictures": []
+        },
+        {
+          "text": "48 W",
+          "correct": false,
+          "pictures": []
+        }
+      ]
+    }
+  ]
+}

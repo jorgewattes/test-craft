@@ -28,9 +28,9 @@ Crie questões calculadas, organize seu banco e gere provas e gabaritos individu
 
 ## Instalar
 
-A versão **0.4.6** é distribuída em MSI e ZIP **sem assinatura digital**, mantendo a distribuição da versão anterior. O Windows pode mostrar **Autor desconhecido**. Os arquivos SHA-256 permitem conferir a integridade dos downloads. Veja os detalhes em [SIGNING.md](SIGNING.md).
+A versão **0.4.8** é distribuída em MSI e ZIP **sem assinatura digital**, mantendo a distribuição da versão anterior. O Windows pode mostrar **Autor desconhecido**. Os arquivos SHA-256 permitem conferir a integridade dos downloads. Veja os detalhes em [SIGNING.md](SIGNING.md).
 
-Baixe o [instalador MSI do Test Craft 0.4.6](https://github.com/jorgewattes/test-craft/releases/download/v0.4.6/test-craft-0.4.6-windows-x64.msi), execute o instalador e abra **Test Craft** pelo menu Iniciar. Requer Windows 10/11 de 64 bits e suporte a OpenGL.
+Baixe o [instalador MSI do Test Craft 0.4.8](https://github.com/jorgewattes/test-craft/releases/download/v0.4.8/test-craft-0.4.8-windows-x64.msi), execute o instalador e abra **Test Craft** pelo menu Iniciar. Requer Windows 10/11 de 64 bits e suporte a OpenGL.
 
 A partir da versão 0.4.6, o programa verifica releases ao iniciar, recupera configurações antigas com repositório vazio e tenta novamente após falhas de conexão. Uma versão nova aparece na janela **Nova versão disponível**; clique em **Baixar e instalar** para concluir. A instalação precisa dessa confirmação e da autorização do Windows quando solicitada. A verificação pode ser desativada em **Sobre e atualizações**.
 
@@ -40,7 +40,9 @@ A versão portátil em ZIP também está disponível: extraia e abra **test-craf
 
 ## Usar
 
-As figuras dos enunciados ficam centralizadas na prévia, no PDF e no Moodle XML.
+As figuras dos enunciados ficam centralizadas na prévia, no PDF e no Moodle XML. No editor, defina **Largura (mm)** e **Altura (mm)** de cada imagem para a prévia e o PDF, até 180 × 220 mm. Use 0 para automático; com apenas uma medida, a proporção original é preservada. Com ambas, a imagem ocupa o tamanho informado, podendo alterar a proporção. Imagens muito alongadas são ajustadas aos limites da página.
+
+Os PDFs comprimem o conteúdo das páginas, reutilizam imagens repetidas no arquivo consolidado e limitam a resolução das figuras a 200 dpi no tamanho impresso, sem ampliar os pixels originais. PNG usa compressão sem perdas; fotos JPEG mantêm compressão JPEG quando ela gera um arquivo menor.
 Use `{={x}*rnd(0.8,1.2)}` para multiplicar por um fator aleatório entre 0,8 e 1,2. Em `rnd(min,max)`, a vírgula separa os dois limites; use ponto nos limites decimais. Mínimo e máximo são inclusivos, podem ser iguais ou negativos e devem estar em ordem. Chamadas com os mesmos limites numéricos reutilizam o fator dentro da mesma questão; cada versão sorteia novamente. O fator aparece nos valores da prévia e fica registrado no lote.
 
 Quando alternativas coincidem, o aviso mostra suas letras, os textos ou fórmulas e os valores exatos do teste. A prévia no banco e no editor usa a combinação que falhou, com as alternativas repetidas destacadas, inclusive na prévia ampliada. Alterar a questão limpa esse exemplo; valide novamente para conferir todos os intervalos. Questões com `rnd` são conferidas em 256 amostras e cada versão gerada é validada antes de salvar.
@@ -60,6 +62,80 @@ Os PDFs usam margens de 1,5 cm, espaçamento compacto, cabeçalho com identifica
 
 Questões com erro são importadas e salvas com **borda vermelha** e indicação do problema. Corrija no editor; problemas específicos da importação podem ser marcados como revisados após a correção. O XML original pode ser copiado no editor. Questões precisam estar válidas para gerar provas. XML com estrutura ilegível é informado como erro de arquivo.
 
+## Banco comunitário de questões
+
+Abra **Banco de questões → Banco comunitário**. A janela consulta a pasta `questoes/` da branch `main` do repositório `jorgewattes/test-craft`. Escolha o **assunto** e o **subtópico**, busque por título/enunciado e marque as questões desejadas. **Ver questão** mostra um exemplo com alternativas e gabarito. **Selecionar resultados** marca os resultados do filtro; a seleção é mantida ao navegar entre assuntos. Questões idênticas já no banco ficam desabilitadas, inclusive se foram movidas de categoria. Questões editadas podem ser reconhecidas como novas.
+
+Clique em **Conferir questões selecionadas**, ajuste as categorias de destino se desejar e confirme **Importar**. Só essa confirmação adiciona e salva a seleção no banco local SQLite; cancelar não altera suas questões. Os identificadores locais são gerados novamente para evitar colisões, e as questões existentes são preservadas. O limite local é de 10.000 questões.
+
+**Atualizar do repositório** recarrega o catálogo publicado. Para consultar um fork, informe `conta/repositorio`; a consulta usa sempre a branch `main` e a pasta `questoes/`. Não exige login. O catálogo é carregado em memória para navegação; apenas as questões confirmadas entram no banco local. Nenhuma questão, prova ou lista de alunos é enviada ao GitHub. Uma falha de conexão mantém o catálogo anterior e exibe a mensagem para tentar novamente.
+
+Sem internet, clique em **Usar cópia incluída**: cada compilação inclui uma cópia da pasta de questões daquele momento, que pode estar desatualizada. Também é possível baixar o repositório pelo GitHub (**Code → Download ZIP**), extrair e usar **Abrir pasta de questões…**, escolhendo a pasta `questoes` que contém `index.json`. Esse caminho permite conferir contribuições antes de abrir um PR.
+
+### Baixar sem usar o navegador do aplicativo
+
+Acesse [a pasta de questões no GitHub](https://github.com/jorgewattes/test-craft/tree/main/questoes). Abra um JSON e use **Download raw file** para salvá-lo; em seguida use **Importar banco** no Test Craft. Um arquivo pode conter várias questões, organizadas na mesma categoria. A importação comum de arquivos adiciona todo o conteúdo confirmado; use o banco comunitário para selecionar individualmente e evitar cópias idênticas.
+
+### Estrutura e como contribuir por Pull Request
+
+O banco inicial contém seis questões autorais de exemplo de Eletricidade CC. Os nomes das pastas usam minúsculas, sem acentos e com hífens; os nomes exibidos no software vêm do campo `category` de cada questão:
+
+```text
+questoes/
+  index.json
+  README.md
+  eletricidade-cc/
+    lei-de-ohm/questoes.json
+    resistores-equivalentes/questoes.json
+    potencia-eletrica/questoes.json
+```
+
+Use **Assunto/Subtópico** em `category`, por exemplo `Eletricidade CC/Lei de Ohm`. Barras adicionais criam níveis mais específicos. A dificuldade (`Example`, `Easy`, `Medium`, `Hard`, `Challenge`) é independente da categoria e é opcional.
+
+1. Faça um fork e crie uma branch para sua contribuição.
+2. No aplicativo, crie e valide as questões. Exporte a seleção em **JSON**, que preserva fórmulas, variáveis e imagens incorporadas. Marque as questões como **Prontas**, confira o gabarito e use conteúdo de sua autoria ou que você tenha direito de distribuir sob a licença MIT do projeto. Informe autoria e origem no PR.
+3. Salve o arquivo em `questoes/<assunto>/<subtopico>/<nome>.json`. Use os arquivos existentes como modelo. Os IDs precisam ser únicos dentro de cada arquivo; podem se repetir em arquivos diferentes.
+4. Se criou um arquivo novo, adicione o caminho relativo à lista `files` em `questoes/index.json`. Sem essa entrada ele não aparecerá no navegador. Para aumentar um arquivo existente, acrescente itens em `questions`; não remova nem renumere os itens antigos sem necessidade.
+5. Use **Abrir pasta de questões…** para testar a pasta do seu fork, navegar, visualizar e importar somente a seleção desejada. Confira a categoria e gere uma prévia de prova.
+6. Se estiver com o ambiente de desenvolvimento instalado, execute `cargo test --locked` e `cargo build --release --locked`. O teste do catálogo confere os arquivos incluídos, as categorias e a validação das questões.
+7. Abra um Pull Request descrevendo o assunto, os subtópicos, a quantidade adicionada, a autoria/origem e a conferência dos gabaritos. Depois do merge em `main`, **Atualizar do repositório** disponibiliza as novas questões sem reinstalar o aplicativo. A cópia sem internet é renovada na próxima compilação.
+
+O índice tem este formato (acrescente novos caminhos, preservando os atuais):
+
+```json
+{
+  "version": 1,
+  "files": [
+    "eletricidade-cc/lei-de-ohm/questoes.json",
+    "eletricidade-cc/resistores-equivalentes/questoes.json",
+    "eletricidade-cc/potencia-eletrica/questoes.json"
+  ]
+}
+```
+
+Exemplo mínimo de arquivo de questões:
+
+```json
+{
+  "version": 1,
+  "questions": [{
+    "id": 1,
+    "title": "Corrente em um resistor",
+    "category": "Eletricidade CC/Lei de Ohm",
+    "status": "Ready",
+    "difficulty": "Easy",
+    "text": "Um resistor de 6 Ω recebe 12 V. Qual é a corrente?",
+    "variables": [],
+    "answers": [
+      { "text": "2 A", "correct": true },
+      { "text": "0,5 A", "correct": false }
+    ]
+  }]
+}
+```
+
+O catálogo aceita JSON versão 1, até 100 arquivos, 2 MB por arquivo e 20 MB no total, com até 10.000 questões distintas. Caminhos devem ter ao menos assunto/subtópico/arquivo, sem espaços, acentos, barras invertidas ou `..`. Não use links para imagens externas: exporte as imagens incorporadas pelo aplicativo. Arquivos ausentes, JSON incompatível ou rascunhos impedem o carregamento e geram uma mensagem com o arquivo responsável; o banco local permanece intacto. Questões com problemas nas fórmulas ou alternativas aparecem com a marca **Revisar alternativas / valores** e são excluídas da importação por padrão; podem ser incluídas explicitamente para corrigir no editor. Contribuições são tratadas apenas como dados, sem executar scripts ou código.
+
 ## Desenvolvimento
 
 ### Conectar o Codex ao GitHub
@@ -78,7 +154,7 @@ Se o login expirar, abra novamente o atalho. Não envie senhas ou tokens pelo ch
 
 No Craft Anything, o perfil **Codex Caderno GitHub** usa o executor do Craft (`build_command_run`) com seu usuário habitual do Windows. Se o terminal isolado informar **CodexSandboxOffline**, o Codex deve repetir a verificação por esse executor antes de solicitar um novo login. Se o executor estiver indisponível, abra o Codex ou o PowerShell com seu usuário habitual do Windows.
 
-O projeto fica em **C:\dev\moodtest2\app**, branch **main**, no repositório **jorgewattes/test-craft**. A versão **0.4.6** já foi publicada com MSI, ZIP e SHA-256; os dados da publicação estão em **release-verification.json**. As melhorias posteriores na branch **main** estão descritas em **Em desenvolvimento** no CHANGELOG e ainda não fazem parte do instalador 0.4.6. A publicação por tag gera os pacotes no GitHub Actions; só está concluída quando o workflow terminar e os quatro arquivos estiverem disponíveis na Release. A validação ICE do MSI é obrigatória no workflow.
+O projeto fica em **C:\dev\moodtest2\app**, branch **main**, no repositório **jorgewattes/test-craft**. A versão preparada para publicação é **0.4.8**, com MSI, ZIP e SHA-256. A confirmação da publicação fica em **release-verification.json**. A publicação por tag gera os pacotes no GitHub Actions; só está concluída quando o workflow terminar e os quatro arquivos estiverem disponíveis na Release. A validação ICE do MSI é obrigatória no workflow.
 
 Com Rust e Visual Studio Build Tools instalados:
 
@@ -88,6 +164,8 @@ cargo build --locked
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-release.ps1
 ```
 
-O script gera MSI, ZIP, SHA-256, relatório de assinatura e as notas da versão em **dist/**. A configuração `unsignedReleaseVersion: "0.4.7"` em **release-config.json** autoriza somente essa versão sem certificado, inclusive no GitHub Actions. Outras versões exigem assinatura por padrão; a preparação local sem certificado precisa de `-AllowUnsigned`. Configure a assinatura conforme [SIGNING.md](SIGNING.md). Tags `vX.Y.Z` correspondentes à versão do Cargo.toml publicam os pacotes com as notas da versão atual e validação ICE obrigatória do instalador.
+O script gera MSI, ZIP, SHA-256, relatório de assinatura e as notas da versão em **dist/**. A configuração `unsignedReleaseVersion: "0.4.8"` em **release-config.json** autoriza somente essa versão sem certificado, inclusive no GitHub Actions. Outras versões exigem assinatura por padrão; a preparação local sem certificado precisa de `-AllowUnsigned`. Configure a assinatura conforme [SIGNING.md](SIGNING.md). Tags `vX.Y.Z` correspondentes à versão do Cargo.toml publicam os pacotes com as notas da versão atual e validação ICE obrigatória do instalador.
 
 Licença [MIT](LICENSE). Dependências e créditos em [CREDITS.md](CREDITS.md).
+
+O banco comunitário da versão 0.4.8 reúne **56 questões**: seis exemplos e 50 questões do banco local do mantenedor, com 18 imagens incorporadas. Na janela, a busca, os filtros e o botão de conferência ficam acessíveis enquanto a lista rola. Abra **Fontes e configurações** para trocar o repositório, abrir uma pasta ou usar a cópia incluída. O repositório padrão acompanha `release-config.json`, também usado pelo atualizador. Em caso de falha, o catálogo anterior continua disponível e **Detalhes** mostra o motivo ao passar o mouse.
