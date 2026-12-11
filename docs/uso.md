@@ -13,9 +13,9 @@ Para aproveitar questões de outros professores ou compartilhar as suas, siga o 
 ## Instalação, atualização e backup
 
 
-A versão **0.4.9** é distribuída em MSI e ZIP **sem assinatura digital**, mantendo a distribuição da versão anterior. O Windows pode mostrar **Autor desconhecido**. Os arquivos SHA-256 permitem conferir a integridade dos downloads. Veja os detalhes em [SIGNING.md](../SIGNING.md).
+A versão **0.4.10** é distribuída em MSI e ZIP **sem assinatura digital**, mantendo a distribuição da versão anterior. O Windows pode mostrar **Autor desconhecido**. Os arquivos SHA-256 permitem conferir a integridade dos downloads. Veja os detalhes em [SIGNING.md](../SIGNING.md).
 
-Baixe o [instalador MSI do Test Craft 0.4.9](https://github.com/jorgewattes/test-craft/releases/download/v0.4.9/test-craft-0.4.9-windows-x64.msi), execute o instalador e abra **Test Craft** pelo menu Iniciar. Requer Windows 10/11 de 64 bits e suporte a OpenGL.
+Baixe o [instalador MSI do Test Craft 0.4.10](https://github.com/jorgewattes/test-craft/releases/download/v0.4.10/test-craft-0.4.10-windows-x64.msi), execute o instalador e abra **Test Craft** pelo menu Iniciar. Requer Windows 10/11 de 64 bits e suporte a OpenGL.
 
 A partir da versão 0.4.6, o programa verifica releases ao iniciar, recupera configurações antigas com repositório vazio e tenta novamente após falhas de conexão. Uma versão nova aparece na janela **Nova versão disponível**; clique em **Baixar e instalar** para concluir. A instalação precisa dessa confirmação e da autorização do Windows quando solicitada. A verificação pode ser desativada em **Sobre e atualizações**.
 
@@ -44,6 +44,8 @@ Selecione vários arquivos JSON/XML de uma vez. Na conferência, altere o destin
 Em **Criar prova**, expanda **Logo da instituição** para adicionar um PNG ou JPEG se desejar. O logo é opcional, fica salvo nas preferências e acompanha o registro do lote; provas antigas continuam abrindo sem imagem. **Opções do sorteio** contém o identificador para repetir ou renovar o sorteio. A prévia e a exportação ficam no cabeçalho da tela. No editor, expanda **Ajuda com fórmulas** quando precisar consultar a sintaxe.
 
 No editor, escolha **Rascunho** ou **Pronta**. Somente questões prontas e válidas são contabilizadas e sorteadas nas provas. Em **Questões por categoria**, escolha **Sorteio por aluno** para selecionar questões independentemente para cada aluno ou **Sorteio por prova** para sortear uma seleção comum, com valores calculados por aluno. Os valores são sorteados de forma independente e podem coincidir.
+
+A partir da versão 0.4.10, **Por prova** também embaralha as alternativas uma vez por questão e mantém essa ordem para toda a turma. O gabarito acompanha as posições sorteadas, incluindo questões com várias respostas corretas. Letras podem se repetir por sorteio; não há uma sequência fixa de respostas A. Após atualizar, gere uma nova prévia e exporte uma nova prova para usar a correção; os PDFs e registros já salvos mantêm suas alternativas e gabaritos originais.
 
 Use **Adicionar categoria ou subcategoria** e a busca para montar a lista da prova; selecionar uma categoria principal adiciona as subcategorias disponíveis em linhas separadas, sem duplicar as já escolhidas. As quantidades de sorteio continuam individuais por linha, somente para questões diretamente nela. O seletor agrupa as subcategorias em seções recolhíveis; os números mostram as questões prontas disponíveis. A coluna Disponíveis mostra apenas as prontas e válidas diretamente na linha. O botão **×** retira uma categoria da prova. As setas da categoria mudam a ordem dos blocos. **Conferir prévia** abre uma janela popup com páginas na proporção do PDF, zoom e seleção de aluno. Em **Reordenar questões em todas as versões**, use as setas para ajustar as posições. Essa ordem acompanha os PDFs, os gabaritos e o registro do lote e é reaplicada ao gerar outra prévia com o mesmo plano.
 

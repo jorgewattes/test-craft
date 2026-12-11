@@ -1,3 +1,10 @@
+# Test Craft 0.4.10
+
+- Corrigido o modo Por prova: as alternativas são embaralhadas uma vez por questão e a ordem é compartilhada por todos os alunos, com os valores calculados individualmente. A posição correta deixa de ser fixada pela ordem do banco.
+- O gabarito acompanha a nova ordem das alternativas, incluindo questões com várias respostas corretas e imagens. O mesmo identificador reproduz o sorteio nesta versão.
+- Provas já exportadas e registros do histórico são preservados. Para aplicar o embaralhamento, gere uma nova prévia e exporte uma nova prova.
+- MSI e ZIP mantêm a distribuição sem assinatura digital, com SHA-256 e validação ICE do instalador na publicação.
+
 # Test Craft 0.4.9
 
 - Tela principal com mais espaço para questões: removidas informações repetidas, importação/exportação reunidas em menu e filtros compactos. Ações de duplicar/excluir continuam no menu da prévia.

@@ -30,7 +30,7 @@ Crie questões calculadas, organize seu banco e gere provas e gabaritos individu
 2. Importe seu banco ou use questões do catálogo comunitário.
 3. Monte a prova, confira a prévia e gere os PDFs.
 
-A versão 0.4.9 é distribuída sem assinatura digital; o Windows pode mostrar **Autor desconhecido**. Consulte [assinatura e integridade](SIGNING.md) e o [guia de instalação, atualização e backup](docs/uso.md#instalação-atualização-e-backup).
+A versão 0.4.10 é distribuída sem assinatura digital; o Windows pode mostrar **Autor desconhecido**. Consulte [assinatura e integridade](SIGNING.md) e o [guia de instalação, atualização e backup](docs/uso.md#instalação-atualização-e-backup).
 
 ## Banco comunitário de questões
 

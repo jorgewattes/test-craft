@@ -1260,6 +1260,14 @@ pub fn generate_with_mode(
             let mut qs = pools[cat].clone();
             qs.shuffle(&mut rng);
             qs.truncate(*n);
+            // Shuffle each selected template once for the whole class. Shuffling
+            // only questions kept every correct answer in its bank position;
+            // shuffling per student would give a different shared answer key.
+            let qs: Vec<Question> = qs.into_iter().map(|q| {
+                let mut question = q.clone();
+                question.answers.shuffle(&mut rng);
+                question
+            }).collect();
             common.insert(cat, qs);
         }
     }
@@ -1267,7 +1275,7 @@ pub fn generate_with_mode(
         let mut questions = vec![];
         for (cat, n) in plan {
             let mut qs = if same_questions {
-                common[cat].clone()
+                common[cat].iter().collect()
             } else {
                 pools[cat].clone()
             };
@@ -1967,6 +1975,65 @@ pub fn import_xml(path: &Path) -> Result<Bank, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn shared_exam_shuffles_answers_once_and_keeps_correct_keys_for_every_student() {
+        let mut bank = examples();
+        let template = bank.questions[0].clone();
+        bank.questions = (0..5).map(|i| {
+            let mut q = template.clone();
+            q.id = i + 1;
+            q.title = format!("Questão {i}");
+            q.category = "Regressão".into();
+            q.answers = (0..4).map(|j| Answer {
+                text: format!("Opção {j}: {{d}}"),
+                correct: j == 0 || (i == 4 && j == 2),
+                pictures: vec![Picture {
+                    name: format!("Imagem {j}"),
+                    data: include_bytes!("../assets/test-craft.png").as_slice().into(),
+                    ..Default::default()
+                }],
+            }).collect();
+            q
+        }).collect();
+        let original = serde_json::to_value(&bank).unwrap();
+        let names = (0..15).map(|i| format!("Aluno {i}")).collect::<Vec<_>>().join("\n");
+        let plan = [("Regressão".into(), 5)];
+        let make = |seed, names: &str| generate_with_mode(
+            &bank, &plan, names, seed, "Prova", "", "", "", "", true,
+        ).unwrap();
+        let batch = make(2026, &names);
+        let first = &batch.students[0];
+        assert!(first.questions.iter().any(|q| !q.answers[0].correct),
+            "shared exams must shuffle alternatives instead of preserving every A");
+        for student in &batch.students {
+            for (q, common) in student.questions.iter().zip(&first.questions) {
+                assert_eq!(q.title, common.title);
+                assert_eq!(crate::pdf::letters(q), crate::pdf::letters(common));
+                for (answer, shared) in q.answers.iter().zip(&common.answers) {
+                    let option = answer.text.split(':').next().unwrap();
+                    assert_eq!(Some(option), shared.text.split(':').next());
+                    let source = bank.questions.iter().find(|s| s.title == q.title).unwrap();
+                    let source_answer = source.answers.iter().find(|a| a.text.starts_with(option)).unwrap();
+                    assert_eq!(answer.correct, source_answer.correct);
+                    assert_eq!(answer.pictures, source_answer.pictures);
+                }
+            }
+        }
+        assert!(batch.students.iter().any(|s| s.questions[0].values != first.questions[0].values));
+        assert_eq!(serde_json::to_value(&batch).unwrap(), serde_json::to_value(make(2026, &names)).unwrap());
+        assert_eq!(serde_json::to_value(first).unwrap(), serde_json::to_value(&make(2026, "Aluno 0").students[0]).unwrap());
+        assert!((2027..2032).any(|seed| {
+            make(seed, "Aluno 0").students[0].questions.iter().any(|q| {
+                let previous = first.questions.iter().find(|p| p.title == q.title).unwrap();
+                q.answers.iter().map(|a| a.text.split(':').next()).collect::<Vec<_>>()
+                    != previous.answers.iter().map(|a| a.text.split(':').next()).collect::<Vec<_>>()
+            })
+        }));
+        let reopened: Batch = serde_json::from_slice(&serde_json::to_vec(&batch).unwrap()).unwrap();
+        assert_eq!(serde_json::to_value(&batch).unwrap(), serde_json::to_value(reopened).unwrap());
+        assert_eq!(serde_json::to_value(&bank).unwrap(), original);
+    }
+
     #[test]
     fn image_buffers_are_shared_across_snapshots_and_students_with_legacy_json() {
         use std::sync::Arc;

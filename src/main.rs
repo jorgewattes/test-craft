@@ -1497,7 +1497,7 @@ impl App {
                         ui.horizontal_wrapped(|ui| {
                             small(ui,"Sorteio:");
                             changed |= ui.selectable_value(&mut self.setup.same_questions,false,"Por aluno").on_hover_text("Questões sorteadas independentemente para cada aluno.").changed();
-                            changed |= ui.selectable_value(&mut self.setup.same_questions,true,"Por prova").on_hover_text("Mesmas questões e alternativas; valores calculados por aluno.").changed();
+                            changed |= ui.selectable_value(&mut self.setup.same_questions,true,"Por prova").on_hover_text("Mesmas questões e alternativas embaralhadas uma vez para a turma; valores calculados por aluno.").changed();
                         });
                         egui::CollapsingHeader::new("Disponibilidade das questões").show(ui, |ui| {
                             small(ui,"Somente prontas e válidas participam. Categorias principais adicionam também as subcategorias, em linhas separadas.");
