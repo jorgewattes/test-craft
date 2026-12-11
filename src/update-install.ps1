@@ -15,10 +15,51 @@ try {
         Expand-Archive -LiteralPath $config.package -DestinationPath $stage
         $new = Join-Path $stage 'test-craft.exe'
         if (-not (Test-Path -LiteralPath $new -PathType Leaf)) { throw 'Executavel ausente no pacote.' }
-        $backup = $config.executable + '.previous'
-        Copy-Item -LiteralPath $config.executable -Destination $backup -Force
-        try { Copy-Item -LiteralPath $new -Destination $config.executable -Force }
-        catch { Copy-Item -LiteralPath $backup -Destination $config.executable -Force; throw }
+        $applicationRoot = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($config.executable))
+        $updates = @()
+        # Only application-owned files are eligible; never copy data/, settings
+        # or arbitrary paths out of the archive into the user's installation.
+        foreach ($name in @('test-craft.exe', 'test-craft-mcp.exe', 'README.md', 'SIGNING.md', 'MCP.md', 'mcp-client.example.json', 'LICENSE', 'CREDITS.md', 'release-config.json')) {
+            $source = Join-Path $stage $name
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { continue }
+            $target = if ($name -eq 'test-craft.exe') { [IO.Path]::GetFullPath($config.executable) } else { Join-Path $applicationRoot $name }
+            if ((Test-Path -LiteralPath $target) -and -not (Test-Path -LiteralPath $target -PathType Leaf)) { throw "O destino precisa ser um arquivo: $target" }
+            $exists = Test-Path -LiteralPath $target -PathType Leaf
+            if ($exists) {
+                try {
+                    $probe = [IO.File]::Open($target, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+                    $probe.Dispose()
+                } catch { throw "Feche o Test Craft e desconecte os clientes MCP antes de atualizar. Arquivo em uso: $name" }
+            }
+            $updates += [pscustomobject]@{ source=$source; target=$target; existed=$exists; backup=($target + '.previous') }
+        }
+        foreach ($update in $updates) {
+            if ($update.existed) { Copy-Item -LiteralPath $update.target -Destination $update.backup -Force }
+        }
+        $attempted = @()
+        try {
+            foreach ($update in $updates) {
+                $attempted += $update
+                Copy-Item -LiteralPath $update.source -Destination $update.target -Force
+            }
+        } catch {
+            $failure = $_.Exception.Message
+            $restoreFailures = @()
+            [array]::Reverse($attempted)
+            foreach ($update in $attempted) {
+                try {
+                    if ($update.existed) {
+                        $same = (Test-Path -LiteralPath $update.target -PathType Leaf) -and
+                            ((Get-FileHash -LiteralPath $update.target -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $update.backup -Algorithm SHA256).Hash)
+                        if (-not $same) { Copy-Item -LiteralPath $update.backup -Destination $update.target -Force }
+                    } elseif (Test-Path -LiteralPath $update.target -PathType Leaf) {
+                        Remove-Item -LiteralPath $update.target -Force
+                    }
+                } catch { $restoreFailures += $update.target }
+            }
+            if ($restoreFailures.Count) { throw "$failure. Restaure os arquivos .previous em: $($restoreFailures -join ', ')" }
+            throw $failure
+        }
     }
     [IO.File]::WriteAllText($config.result, 'Atualizacao instalada. Abra o Test Craft novamente.', (New-Object Text.UTF8Encoding $false))
     if (-not $Quiet) {

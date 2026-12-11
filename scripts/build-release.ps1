@@ -49,13 +49,17 @@ $releaseNotes = $notes.Groups[1].Value.Trim()
 if (-not $signing.Enabled) { $releaseNotes += "`n`nMSI e ZIP publicados sem assinatura digital. O Windows pode mostrar Autor desconhecido. Confira os arquivos SHA-256 que acompanham os pacotes." }
 [IO.File]::WriteAllText((Join-Path $PWD 'dist/release-notes.md'), $releaseNotes + [Environment]::NewLine, (New-Object Text.UTF8Encoding $false))
 Copy-Item -LiteralPath "target/$releaseTarget/release/test-craft.exe" -Destination (Join-Path $stage 'test-craft.exe') -Force
+Copy-Item -LiteralPath "target/$releaseTarget/release/test-craft-mcp.exe" -Destination (Join-Path $stage 'test-craft-mcp.exe') -Force
+python scripts/test-mcp.py --exe "target/$releaseTarget/release/test-craft-mcp.exe"
+if ($LASTEXITCODE -ne 0) { throw 'A integracao MCP falhou.' }
 # Sign the staged executable before it enters either the ZIP or the MSI.
 Invoke-WindowsSigning -Path (Join-Path $stage 'test-craft.exe') -Config $signing
-foreach ($file in @('README.md', 'SIGNING.md', 'LICENSE', 'CREDITS.md', 'release-config.json')) {
+Invoke-WindowsSigning -Path (Join-Path $stage 'test-craft-mcp.exe') -Config $signing
+foreach ($file in @('README.md', 'SIGNING.md', 'MCP.md', 'mcp-client.example.json', 'LICENSE', 'CREDITS.md', 'release-config.json')) {
     Copy-Item -LiteralPath $file -Destination $stage -Force
 }
 $zip = Join-Path $PWD "dist/$packageName.zip"
-$files = @('test-craft.exe', 'README.md', 'SIGNING.md', 'LICENSE', 'CREDITS.md', 'release-config.json') | ForEach-Object { Join-Path $stage $_ }
+$files = @('test-craft.exe', 'test-craft-mcp.exe', 'README.md', 'SIGNING.md', 'MCP.md', 'mcp-client.example.json', 'LICENSE', 'CREDITS.md', 'release-config.json') | ForEach-Object { Join-Path $stage $_ }
 Compress-Archive -LiteralPath $files -DestinationPath $zip -Force
 $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText("$zip.sha256", "$hash  $packageName.zip" + [Environment]::NewLine, (New-Object Text.UTF8Encoding $false))
@@ -87,7 +91,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar o MSI.' }
 Invoke-WindowsSigning -Path $msi -Config $signing
 $hash = (Get-FileHash -LiteralPath $msi -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText("$msi.sha256", "$hash  $packageName.msi" + [Environment]::NewLine, (New-Object Text.UTF8Encoding $false))
-$signatureFiles = @((Join-Path $stage 'test-craft.exe'), $msi) | ForEach-Object {
+$signatureFiles = @((Join-Path $stage 'test-craft.exe'), (Join-Path $stage 'test-craft-mcp.exe'), $msi) | ForEach-Object {
     $signature = Get-AuthenticodeSignature -LiteralPath $_
     [ordered]@{
         file = [IO.Path]::GetFileName($_); status = [string]$signature.Status

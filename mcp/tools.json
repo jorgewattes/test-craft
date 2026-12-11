@@ -1,0 +1,532 @@
+[
+  {
+    "name": "bank_status",
+    "description": "Conferir conexão, revisão e quantidade de questões do banco local, sem alterá-lo.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "category_list",
+    "description": "Listar categorias exatas e contagens diretas, paginadas. ready_before_validation ainda não garante elegibilidade.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "default": 10
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "question_search",
+    "description": "Buscar resumos sem imagens binárias. Categoria inclui descendentes. status ready verifica validade; resultados são reaproveitados até mudar a revisão.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "difficulty": {
+          "enum": [
+            "Example",
+            "Easy",
+            "Medium",
+            "Hard",
+            "Challenge"
+          ]
+        },
+        "status": {
+          "enum": [
+            "all",
+            "ready",
+            "draft",
+            "error"
+          ],
+          "default": "all"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "default": 10
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "question_get",
+    "description": "Ler uma questão por ID, com fórmulas, gabarito e metadados das imagens. Não retorna XML original nem bytes das imagens; datasets mostram somente os primeiros 20 valores.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "question_validate",
+    "description": "Validar uma questão nova sem gravá-la no banco e obter exemplo calculado com gabarito.",
+    "inputSchema": {
+      "$ref": "#/$defs/question",
+      "$defs": {
+        "question": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "category": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "difficulty": {
+              "enum": [
+                "Example",
+                "Easy",
+                "Medium",
+                "Hard",
+                "Challenge",
+                null
+              ]
+            },
+            "variables": {
+              "type": "array",
+              "maxItems": 12,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  },
+                  "decimals": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6
+                  },
+                  "values": {
+                    "type": "array",
+                    "maxItems": 10000,
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "min",
+                  "max",
+                  "decimals"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "answers": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "correct": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "text",
+                  "correct"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "title",
+            "category",
+            "text",
+            "answers"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "exam_prepare",
+    "description": "Preparar prévia sem gravar arquivos. Use quotas por categoria exata OU IDs; questions acrescenta questões novas somente à prova. Retorna draft_id, reaproveita pedidos idênticos e mantém até 4 prévias por 30 minutos. Limite total: 10.000 instâncias.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "students": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "institution": {
+          "type": "string"
+        },
+        "teacher": {
+          "type": "string"
+        },
+        "class_name": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 2026
+        },
+        "same_questions": {
+          "type": "boolean",
+          "default": false
+        },
+        "pools": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "properties": {
+              "category": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "difficulty": {
+                "enum": [
+                  "all",
+                  "unclassified",
+                  "Example",
+                  "Easy",
+                  "Medium",
+                  "Hard",
+                  "Challenge"
+                ]
+              }
+            },
+            "required": [
+              "category",
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "question_ids": {
+          "type": "array",
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "questions": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/question"
+          }
+        }
+      },
+      "required": [
+        "title",
+        "students"
+      ],
+      "additionalProperties": false,
+      "$defs": {
+        "question": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "category": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "difficulty": {
+              "enum": [
+                "Example",
+                "Easy",
+                "Medium",
+                "Hard",
+                "Challenge",
+                null
+              ]
+            },
+            "variables": {
+              "type": "array",
+              "maxItems": 12,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  },
+                  "decimals": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6
+                  },
+                  "values": {
+                    "type": "array",
+                    "maxItems": 10000,
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "min",
+                  "max",
+                  "decimals"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "answers": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "correct": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "text",
+                  "correct"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "title",
+            "category",
+            "text",
+            "answers"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "exam_preview",
+    "description": "Conferir uma versão já preparada, por aluno e página. include_key inclui gabarito para revisão do professor; false omite marcações de resposta correta.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "draft_id": {
+          "type": "string"
+        },
+        "student_index": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "default": 10
+        },
+        "include_key": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "draft_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "exam_reorder",
+    "description": "Reordenar as questões de todas as versões antes de exportar. order é a permutação completa dos índices atuais da prévia, começando em zero.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "draft_id": {
+          "type": "string"
+        },
+        "order": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "draft_id",
+        "order"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "exam_export",
+    "description": "Gravar PDFs da prévia exata, sem novo sorteio, e guardar o lote no histórico do programa. Repetições retornam os mesmos arquivos; o banco de questões permanece intacto.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "draft_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "draft_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "exam_discard",
+    "description": "Liberar uma prévia em memória. Não apaga PDFs ou histórico já exportados.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "draft_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "draft_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "test-craft": {
+      "command": "C:\\Users\\SEU_USUARIO\\AppData\\Local\\Programs\\Test Craft\\test-craft-mcp.exe",
+      "args": [
+        "--data-dir", "C:\\Users\\SEU_USUARIO\\AppData\\Local\\Test Craft\\data",
+        "--output-dir", "C:\\Users\\SEU_USUARIO\\Documents\\Provas"
+      ]
+    }
+  }
+}

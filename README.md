@@ -30,7 +30,11 @@ Crie questões calculadas, organize seu banco e gere provas e gabaritos individu
 2. Importe seu banco ou use questões do catálogo comunitário.
 3. Monte a prova, confira a prévia e gere os PDFs.
 
-A versão 0.4.10 é distribuída sem assinatura digital; o Windows pode mostrar **Autor desconhecido**. Consulte [assinatura e integridade](SIGNING.md) e o [guia de instalação, atualização e backup](docs/uso.md#instalação-atualização-e-backup).
+A versão 0.4.11 é distribuída sem assinatura digital; o Windows pode mostrar **Autor desconhecido**. Consulte [assinatura e integridade](SIGNING.md) e o [guia de instalação, atualização e backup](docs/uso.md#instalação-atualização-e-backup).
+
+## Agentes e elaboração de provas por MCP
+
+O servidor **Test Craft MCP** acompanha o MSI e o ZIP. Ele permite consultar o banco, elaborar questões, conferir prévias e exportar provas por um agente. Em **Sobre e atualizações**, expanda **Conectar um agente por MCP** e copie a configuração para um cliente local compatível. [Guia de conexão e uso](MCP.md).
 
 ## Banco comunitário de questões
 

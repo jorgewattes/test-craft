@@ -1,3 +1,12 @@
+# Test Craft 0.4.11
+
+- Servidor local test-craft-mcp.exe para agentes consultarem o banco, validarem questões autorais, prepararem e conferirem versões e exportarem PDFs pelo mesmo motor do aplicativo.
+- Conexão MCP stdio com protocolo atual e handshake legado, ferramentas com schemas, prompt de orientações, buscas paginadas, cache por revisão e prévias limitadas e reutilizáveis.
+- Banco SQLite somente leitura para o MCP; questões autorais podem compor provas sem alterar o banco. A exportação preserva a prévia exata e entra no histórico do programa.
+- Configuração copiável em Sobre e atualizações, guia MCP.md e exemplo de configuração incluídos no repositório, MSI e ZIP.
+- Atualização portátil passa a incluir o servidor e seus arquivos auxiliares, com backups e verificação de arquivos em uso antes de substituir os executáveis.
+- MSI e ZIP mantêm distribuição sem assinatura digital, com SHA-256, teste real do servidor e validação ICE do instalador na publicação.
+
 # Test Craft 0.4.10
 
 - Corrigido o modo Por prova: as alternativas são embaralhadas uma vez por questão e a ordem é compartilhada por todos os alunos, com os valores calculados individualmente. A posição correta deixa de ser fixada pela ordem do banco.

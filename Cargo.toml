@@ -1,7 +1,8 @@
 [package]
 name = "test-craft"
-version = "0.4.10"
+version = "0.4.11"
 edition = "2021"
+default-run = "test-craft"
 
 [dependencies]
 eframe = { version = "0.32.3", features = ["default_fonts", "glow"] }

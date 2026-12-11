@@ -4,17 +4,13 @@ mod category_view;
 mod community;
 mod community_view;
 mod exam_preview;
-mod export_history;
 mod import_view;
-mod model;
-mod moodle;
-mod pdf;
 mod preview_cache;
-mod storage;
 mod student_grid;
 mod updater;
 use eframe::egui::{self, Color32 as C, Margin, RichText as R, Stroke, Vec2};
 use model::*;
+use test_craft::{export_history, mcp, model, moodle, pdf, storage, paths::data_root};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -34,26 +30,6 @@ const PAGE_GAP: f32 = 20.;
 const ERROR: C = C::from_rgb(190, 54, 54);
 const DRAFT_BG: C = C::from_rgb(255, 249, 219);
 const DRAFT_LINE: C = C::from_rgb(238, 217, 137);
-fn data_root() -> PathBuf {
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(parent) = exe.parent() {
-            let is_cargo = parent
-                .parent()
-                .and_then(|p| p.file_name())
-                .map(|n| n == "target")
-                .unwrap_or(false);
-            if !is_cargo {
-                if parent.join("installed.txt").exists() {
-                    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-                        return PathBuf::from(local).join("Test Craft").join("data");
-                    }
-                }
-                return parent.join("data");
-            }
-        }
-    }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data")
-}
 fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -1729,6 +1705,24 @@ impl App {
                 ui.label("Banco de questões calculadas e provas individualizadas.");
                 small(ui, "Feito com o Art Craft.");
                 small(ui, "Software livre · licença MIT · Windows 10/11, 64 bits");
+                rule(ui);
+                egui::CollapsingHeader::new("Conectar um agente por MCP").show(ui, |ui| {
+                    small(ui, "O agente pode consultar o banco, preparar provas e exportar PDFs. As questões do banco são somente leitura.");
+                    if ui.button("Copiar configuração MCP").clicked() {
+                        match std::env::current_exe() {
+                            Ok(exe) => {
+                                let command=exe.with_file_name("test-craft-mcp.exe");
+                                if command.is_file() {
+                                    let config=mcp::client_config(&command,Some(&self.data),&self.data.join("provas"));
+                                    ui.ctx().copy_text(serde_json::to_string_pretty(&config).unwrap());
+                                    self.notify("Configuração copiada. Cole no seu cliente MCP local compatível com stdio.",false);
+                                } else { self.notify("O servidor MCP não está instalado. Atualize o programa ou compile os dois executáveis.",true); }
+                            }
+                            Err(e)=>self.notify(e.to_string(),true),
+                        }
+                    }
+                    ui.hyperlink_to("Guia de conexão e uso", "https://github.com/jorgewattes/test-craft/blob/main/MCP.md");
+                });
                 rule(ui);
                 ui.label(R::new("Atualizações do programa").size(18.).strong());
                 small(ui, "O aplicativo consulta releases públicas do GitHub ao abrir e a cada 6 horas enquanto estiver em uso.");

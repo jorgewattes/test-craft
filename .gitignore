@@ -1,6 +1,8 @@
 /target/
 /data/
 /checks/
+__pycache__/
+*.pyc
 /shots/
 /dist/
 *.log

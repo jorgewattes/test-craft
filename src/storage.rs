@@ -10,6 +10,28 @@ use std::{
 pub struct BankStore {
     connection: Connection,
     revision: i64,
+    read_only: bool,
+}
+
+/// Read the application's current bank without creating/migrating it or acquiring
+/// a write transaction. A revision query avoids reloading unchanged payloads.
+pub struct BankReader(BankStore);
+impl BankReader {
+    pub fn open(directory: &Path) -> Result<Self, String> {
+        let connection = Connection::open_with_flags(
+            directory.join("banco.sqlite3"), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        ).map_err(|e| format!("Não foi possível ler o banco existente: {e}. Confira --data-dir e abra/importar o banco no aplicativo primeiro."))?;
+        connection.busy_timeout(Duration::from_millis(150)).map_err(|e| e.to_string())?;
+        let version: i64 = connection.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(|e| e.to_string())?;
+        if version != 1 { return Err("Versão do banco incompatível. Atualize o aplicativo e o servidor MCP.".into()); }
+        Ok(Self(BankStore { connection, revision: -1, read_only: true }))
+    }
+    pub fn refresh(&mut self) -> Result<Option<(Bank, i64)>, String> {
+        let revision: i64 = self.0.connection.query_row("SELECT revision FROM bank_meta WHERE singleton=1", [], |r| r.get(0)).map_err(|e| e.to_string())?;
+        if revision == self.0.revision { return Ok(None); }
+        let bank = self.0.load()?;
+        Ok(Some((bank, self.0.revision)))
+    }
 }
 
 #[cfg(test)]
@@ -307,6 +329,7 @@ impl BankStore {
         Ok(Self {
             connection,
             revision: 0,
+            read_only: false,
         })
     }
 
@@ -492,6 +515,7 @@ impl BankStore {
 
 impl Drop for BankStore {
     fn drop(&mut self) {
+        if self.read_only { return; }
         let _ = self
             .connection
             .execute_batch("PRAGMA optimize; PRAGMA wal_checkpoint(PASSIVE);");

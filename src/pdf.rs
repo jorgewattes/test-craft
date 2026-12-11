@@ -210,7 +210,7 @@ fn wrapped_lines_width(t: &str, size: f64, bold: bool, max: f64) -> Vec<String> 
     lines
 }
 #[derive(Clone)]
-pub(crate) enum PreviewOp {
+pub enum PreviewOp {
     Text {
         x: f64,
         y: f64,
@@ -240,11 +240,11 @@ pub(crate) enum PreviewOp {
         picture: Picture,
     },
 }
-pub(crate) struct PreviewDocument {
+pub struct PreviewDocument {
     pub pages: Vec<Vec<PreviewOp>>,
 }
-pub(crate) const PAGE_SIZE: [f64; 2] = [WIDTH, HEIGHT];
-pub(crate) fn preview(batch: &Batch, student: usize) -> PreviewDocument {
+pub const PAGE_SIZE: [f64; 2] = [WIDTH, HEIGHT];
+pub fn preview(batch: &Batch, student: usize) -> PreviewDocument {
     let mut pdf = exam(batch, &batch.students[student]);
     if !pdf.page.is_empty() {
         pdf.preview_pages.push(pdf.preview_page);
@@ -253,7 +253,7 @@ pub(crate) fn preview(batch: &Batch, student: usize) -> PreviewDocument {
         pages: pdf.preview_pages,
     }
 }
-pub(crate) fn preview_text_width(text: &str, size: f64, bold: bool) -> f64 {
+pub fn preview_text_width(text: &str, size: f64, bold: bool) -> f64 {
     text_width(text, size, bold)
 }
 pub struct Pdf {
@@ -773,7 +773,7 @@ fn picture_height(pic: &Picture) -> f64 {
         })
         .unwrap_or(0.)
 }
-pub(crate) fn picture_dimensions(
+pub fn picture_dimensions(
     pic: &Picture,
     width: u32,
     height: u32,
