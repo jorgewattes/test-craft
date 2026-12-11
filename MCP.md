@@ -109,7 +109,7 @@ target\release\test-craft-mcp.exe --data-dir "D:\Meus dados\Test Craft\data" --o
 
 O transporte é JSON-RPC 2.0 por stdio: um objeto JSON UTF-8 por linha, somente mensagens MCP em stdout e diagnósticos em stderr. Suporta MCP **2026-07-28** por metadados em cada pedido (`server/discover`, `resultType`, identidade da resposta), e os clientes com handshake `initialize`/`notifications/initialized` nas versões **2025-11-25**, **2025-06-18**, **2025-03-26** e **2024-11-05**. Um cliente legado pode negociar uma das versões suportadas. Fechar stdin encerra o processo; o cliente pode terminá-lo caso uma operação em curso exceda seu tempo de espera.
 
-Fontes do protocolo: [stdio](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio), [versionamento](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) e [ferramentas](https://modelcontextprotocol.io/specification/2026-07-28/server/tools). Os schemas públicos ficam em [mcp/tools.json](mcp/tools.json), e o guia do agente em [mcp/orientacoes.txt](mcp/orientacoes.txt).
+Fontes do protocolo: [stdio](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio), [versionamento](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) e [ferramentas](https://modelcontextprotocol.io/specification/2026-07-28/server/tools). Os schemas públicos ficam em [mcp/tools.json](https://github.com/jorgewattes/test-craft/blob/main/mcp/tools.json), e o guia do agente em [mcp/orientacoes.txt](https://github.com/jorgewattes/test-craft/blob/main/mcp/orientacoes.txt).
 
 ## Verificar a integração
 
