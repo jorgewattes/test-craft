@@ -1,48 +1,47 @@
 {
     "repository":  "jorgewattes/test-craft",
-    "tag":  "v0.4.9",
-    "commit":  "37752f98b7763f6b786f336df086617707854681",
-    "release_url":  "https://github.com/jorgewattes/test-craft/releases/tag/v0.4.9",
-    "published_at":  "2026-12-06T14:49:46Z",
-    "verified_on":  "2026-12-06",
+    "tag":  "v0.4.10",
+    "commit":  "2f91c22226064b254712da92fd5b2e694c4b57c5",
+    "release_url":  "https://github.com/jorgewattes/test-craft/releases/tag/v0.4.10",
+    "published_at":  "2026-12-11T17:35:42Z",
+    "verified_on":  "2026-12-11",
     "draft":  false,
     "prerelease":  false,
     "workflow":  {
-                     "url":  "https://github.com/jorgewattes/test-craft/actions/runs/47662505186",
+                     "url":  "https://github.com/jorgewattes/test-craft/actions/runs/48836704088",
                      "status":  "completed",
                      "conclusion":  "success"
                  },
     "assets":  [
                    {
-                       "name":  "test-craft-0.4.9-windows-x64.msi",
+                       "name":  "test-craft-0.4.10-windows-x64.msi",
                        "size":  6156288,
-                       "sha256":  "0ac4d27314b2c8aff2dd08f95c05e93f192f09868e421bf742f6b018e1a473af"
+                       "sha256":  "f38a8ae5b3fb750da3651a1431c0797f002704d8a9caa0060f55e3dea6713d36"
                    },
                    {
-                       "name":  "test-craft-0.4.9-windows-x64.msi.sha256",
-                       "size":  100,
-                       "sha256":  "046b527b915694eb96c947eb3b9125a994615ddbc30d4f299af28060ae850bd9"
+                       "name":  "test-craft-0.4.10-windows-x64.msi.sha256",
+                       "size":  101,
+                       "sha256":  "051a11414d974ab5bcfb4454f66a09653870ae3ebb6c334b65f131ad93b4d034"
                    },
                    {
-                       "name":  "test-craft-0.4.9-windows-x64.zip",
-                       "size":  6028145,
-                       "sha256":  "3e435395a010174985fe56549549a7553d28ca9b852611d26ebea2150db43864"
+                       "name":  "test-craft-0.4.10-windows-x64.zip",
+                       "size":  6028824,
+                       "sha256":  "d88db53a2b72ad909a150874ce677a416a7f4adf971f8001adc395ef2ce56200"
                    },
                    {
-                       "name":  "test-craft-0.4.9-windows-x64.zip.sha256",
-                       "size":  100,
-                       "sha256":  "c4761207e706f1dffde81e35f03a982013bdc0097e79b7eb3ad9a048f889e6b3"
+                       "name":  "test-craft-0.4.10-windows-x64.zip.sha256",
+                       "size":  101,
+                       "sha256":  "fa791dbaaf1b43a7e90aad4b8e4fd0d5b449d6b3a18569b0d7a774a1aa16428f"
                    }
                ],
     "verification_source":  "GitHub CLI through Craft Anything; published MSI and ZIP downloads verified against both SHA-256 files.",
     "validation":  {
-                       "local_tests_passed":  88,
+                       "local_tests_passed":  89,
                        "network_tests_ignored":  1,
                        "locked_debug_build":  "passed",
                        "locked_release_build":  "passed",
-                       "rebuild_build":  "passed",
-                       "rebuild_screenshot":  "passed",
-                       "mechanics_behavior":  "unverified"
+                       "shared_answer_shuffle_regression":  "Failed on previous implementation; passed after fix. Verifies shared keys for 15 students, multiple correct answers, images, varied values, seeds and unchanged source bank.",
+                       "rebuild_report":  "build: passed — Build succeeded.\napp-screenshot: passed — The program starts and draws (2070×1350).\nmechanics: passed (incomplete; another builder turn cannot resolve this) — app/mechanics.json has 35 values (32 with a source, 3 estimated). The sheet is readable; its behavior is unverified. No runtime measurement was compared with these values. A source literal or a core-loop self-test alone cannot establish that the build uses them.\nNot compared, so it can\u0027t pass yet: Mechanics behavior has not been measured against app/mechanics.json.. Compare suitable reference inputs and observed results where possible; keep the rest unverified.\nYour open questions: A comparação geral de comportamento do rebuild_check permanece sem medições de execução correspondentes aos valores de mechanics.json. (unk_11b385aba24024bb). Settle what one more look can and close it with core_unknown_edit (status resolved, the resolution and the evidence ids); say what\u0027s left in your summary.\nPictures of your build (compare each with the original\u0027s in capture/ or reference/): checks/round-0/screenshot.png\nThese checks remain incomplete; another builder turn cannot resolve them. Finish what you\u0027re doing and state the unverified comparisons in your reply."
                    },
-    "scope":  "Published stable GitHub release; ICE validation required by the successful workflow. General mechanics behavior in rebuild_check remains unmeasured."
+    "scope":  "Published stable GitHub release; installer ICE validation required by the successful workflow. Previously exported exams and local data were preserved."
 }
